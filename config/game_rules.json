@@ -95,5 +95,18 @@
     "wrong_answer_cooldown_seconds": 2,
     "max_points": 10,
     "answer_via": "chat_word_no_prefix"
+  },
+  "scoring": {
+    "_comment": "Knob scoring docs/15 (A-15.3 penyebut vote minimum, A-15.4 counter netral tanpa kesempatan, A-15.5 cap activity per fase, A-15.2 late_join_challenge_points: komponen challenge netral untuk yang join sesudah fase CHALLENGE). Bobot kanonis 30/30/25/15 tidak berubah. Nilai dari simulasi 2000 match/skenario (BALANCING-REPORT.md): late join 0 = win 0%/H2H 20% (mati), 30 = masih dirugikan tapi hidup.",
+    "vote_denominator_min": 3,
+    "counter_neutral_points": 50,
+    "activity_caps": {
+      "EARLY": 1,
+      "MATCH": 4,
+      "REVENGE": 3,
+      "FINAL_CHAOS": 2,
+      "VOTE": 1
+    },
+    "late_join_challenge_points": 30
   }
 }

@@ -8,6 +8,7 @@
 // The optional PRANK_ID is an additive extension; plain TROLL still works
 // and picks the next prank in rotation.
 const { MatchEngine } = require('./match');
+const { ChatGuard } = require('./antiabuse');
 
 const COMMANDS = ['JOIN', 'RED', 'BLUE', 'TROLL', 'COUNTER', 'REVENGE', 'VOTE'];
 
@@ -38,6 +39,10 @@ class Pipeline {
       config,
     });
     this.config = this.engine.config;
+    // Anti-abuse (docs/22): per-user + global chat rate limit and identical
+    // command coalescing, so spam/flood cannot starve legitimate events.
+    // Clock follows the engine match clock (scales with TW_SPEED).
+    this.chatGuard = new ChatGuard(this.config.antiAbuse.chat);
   }
 
   get players() { return this.engine.players; }
@@ -48,7 +53,7 @@ class Pipeline {
     try {
       if (event.type === 'chat') return this.handleChat(event);
       if (event.type === 'gift') return this.handleGift(event);
-      if (event.type === 'like') return this.engine.addLikes(event.data.count || 1);
+      if (event.type === 'like') return this.engine.addLikes(Math.min(event.data.count || 1, 10000));
       // follow/share/subscribe: cosmetic notice only.
       this.server.enqueue('COSMETIC', 'SYSTEM_NOTICE', {
         notice: event.type, message: `${event.user.username} ${event.type}`,
@@ -61,6 +66,10 @@ class Pipeline {
   }
 
   handleChat(event) {
+    if (!this.chatGuard.allow(
+      event.user.id, event.data.text, this.engine.syncClock())) {
+      return false; // rate-limited or coalesced duplicate; counted in stats
+    }
     const parsed = parseCommand(event.data.text);
     if (!parsed) {
       // TEBAK KATA KILAT: plain word in CHALLENGE = challenge answer.
@@ -103,6 +112,7 @@ class Pipeline {
       tier,
       prankArg: event.data.simulated_prank || mappedPrank || null,
       giftLabel: event.data.gift_label || `Simulated tier ${tier} gift`,
+      eventId: event.event_id || null, // dedup replayed gift events
     });
   }
 }

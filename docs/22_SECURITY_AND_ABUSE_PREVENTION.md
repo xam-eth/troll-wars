@@ -129,3 +129,35 @@ Prank adalah komedi, tetapi penargetan berulang ke satu orang bisa berubah jadi 
 - [ ] Target yang sama tidak bisa di-prank beruntun tanpa jeda; revenge di luar fase/window ditolak.
 - [ ] Tidak ada rahasia, payload mentah, atau username mentah di repo dan log.
 - [ ] Gift duplikat/replay tidak memicu prank kedua pada skenario uji.
+
+## 13. Status implementasi (26 Desember 2026, TW-DEC-014)
+
+Terimplementasi di bridge (`bridge/src/antiabuse.js`, ambang semua di
+`config/anti_abuse.json`), teruji `tests/antiabuse.test.js` +
+`tests/balance-sim.test.js`:
+
+- **Vote farming/multi-akun:** bobot vote menurun untuk burst dan cluster
+  nama-mirip, cap vote efektif per target per jendela 10 dtk; vote legit
+  terpacu selalu berbobot 1. Simulasi: farmer 20 akun alt win 20,0% → 7,3%.
+- **Spam/flood:** rate-limit chat per pemain + global, coalescing perintah
+  identik; teruji 100 gift bersamaan, 50 JOIN burst, spam TROLL 100x,
+  prank menumpuk satu target, fase berganti saat gift antre (queue
+  prioritas + TTL).
+- **Targeting:** shield korban beruntun (3 hit/10 dtk → shield 8 dtk, efek
+  visual diminished tanpa kesempatan counter baru); revenge menembus
+  shield dan hak revenge korban tidak pernah dicabut; announcer tidak
+  mengejek nama yang sama dalam 25 dtk (prototype + Godot), notice
+  berulang ke orang sama di-throttle di bridge.
+- **Username:** kata toxic disensor pada nama tampil (pemain tetap bisa
+  main, vote memakai nama asli tetap cocok), nama mirip host ditandai
+  akhiran "(fans)" + `name_flag` di payload; karakter kontrol/bidi dibuang.
+- **Gift abuse:** dedup `event_id`, cooldown tier per pengirim kanonis,
+  cooldown tier 3/4 arena-wide anti chain-ultimate, cap kesempatan
+  counter per pengirim-target per match.
+
+**Batas jujur:** multi-akun sabar dengan nama berbeda yang vote pelan
+tidak bisa dibedakan dari fans asli hanya dari event chat — guard ini
+membuat farming burst/spam tidak worth it, bukan mustahil. Identitas
+pengirim dari TikFinity masih `UNVERIFIED — REQUIRES EXPERIMENTAL
+VALIDATION` sampai fixture Phase 0; block list manual host (§9.5) dan
+stop manual host (§9.7) belum terimplementasi.

@@ -99,7 +99,8 @@ npm test
 
 Menjalankan `node --test "../tests/*.test.js"` (handshake, queue,
 normalizer, match/skor/voting, config loader, challenge TEBAK KATA,
-pemetaan audio). Hasil yang diharapkan: **33/33 hijau**. Test tidak
+pemetaan audio, anti-abuse/beban, regresi balancing simulasi).
+Hasil yang diharapkan: **54/54 hijau**. Test tidak
 butuh TikFinity maupun Godot.
 
 Validasi Godot tanpa editor (opsional, bridge simulator harus jalan):
@@ -107,7 +108,7 @@ Validasi Godot tanpa editor (opsional, bridge simulator harus jalan):
 ```powershell
 Godot_v4.4-stable_win64.exe --headless --path game --import
 Godot_v4.4-stable_win64.exe --headless --path game -- --tw-smoke
-# hasil: SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1 challenge=5 winner=BestiMerah
+# hasil: SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1 challenge=6 winner=BestiMerah
 ```
 
 ## 5. Mode TikFinity (LIVE nyata — BELUM terverifikasi)

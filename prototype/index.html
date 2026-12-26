@@ -334,7 +334,7 @@ function startMusic(){
 /* Announcer non-diegetic: Bahasa Indonesia santai, menyebut nama pemain,
    mengejek avatar/situasi (BUKAN identitas pribadi). Rate-limit + ducking;
    tanpa speechSynthesis id-ID -> diam, banner jadi fallback. */
-let announceLast=0,mockLast=0;
+let announceLast=0,mockLast=0,mockLastName='',mockLastNameAt=0;
 const MOCK_LINES=['Waduh, {n} kena {p}! Avatarnya langsung kacau!',
   'Aduh {n}, {p} itu nempel banget di avatar kamu!',
   '{n} pasrah kena {p}, penonton ngakak!',
@@ -357,7 +357,10 @@ function announce(text,priority=0){
 function announceMock(name,prankLabel){
   const now=performance.now();
   if(now-mockLast<8000)return;
-  mockLast=now;
+  /* Anti-abuse (docs/22): jangan mengejek avatar orang yang sama berulang;
+     nama sama kena jeda 25 dtk (config/anti_abuse.json notice). */
+  if(name===mockLastName&&now-mockLastNameAt<25000)return;
+  mockLast=now;mockLastName=name;mockLastNameAt=now;
   announce(rand(MOCK_LINES).replace('{n}',name).replace('{p}',prankLabel),0);
 }
 function beep(){sfx('vote')} /* kompat lama */

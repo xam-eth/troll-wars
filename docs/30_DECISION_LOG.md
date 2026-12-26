@@ -153,6 +153,28 @@ TRADE-OFFS: Perlu filter kata untuk username/teks tampil dan moderasi host; seba
 IMPACTED DOCUMENTS: 01, 02, 06, 22; config/pranks.json
 STATUS: ACCEPTED
 
+## DECISION ID: TW-DEC-013
+DATE: 2026-12-26
+TITLE: Balancing berbasis simulasi: late-join netral 30, gift tier 1/2 tidak membuka counter
+CONTEXT: Harness simulasi headless (tools/balance-sim.js) menjalankan MatchEngine nyata 2000 match x 8 skenario (profil skill/counter/aktivitas/popularitas/gifter/whale/pasif/spam/join telat). Hasil baseline: gift TIDAK membeli kemenangan (gifter setara-skill H2H 46-50%, whale malas vs aktif gratis 12,7%); tetapi join telat mati total (win 0,0%, H2H 20,5%, -12,8 poin dari challenge 0) dan gift tier 1/2 secara tidak langsung merugikan pengirim karena memberi korban kesempatan counter + revenge (H2H turun ke 41,8% sesudah guard anti-abuse).
+OPTIONS: (a) Biarkan A-15.2 challenge 0 untuk late join; (b) komponen challenge netral via config untuk yang join sesudah CHALLENGE; (c) ubah bobot kanonis 30/30/25/15; (d) gift tetap counterable.
+DECISION: Opsi (b) dengan late_join_challenge_points=30 di config/game_rules.json (pemain yang hadir saat challenge dan skor 0 tetap 0), dan gift tier 1/2 tidak membuka counter window (counterable_tier_1_2=false di config/anti_abuse.json; korban tetap dapat hak revenge). Bobot 30/30/25/15 TIDAK diubah: data tidak menunjukkan komponen penentu tunggal yang melanggar prinsip.
+REASON: Penonton baru yang join di tengah ronde adalah corong LIVE; menghukumnya sampai mustahil menang membunuh corong itu. Gift harus netral terhadap skor dua arah: tidak membeli kemenangan, tidak pula menghukum pendukung. Angka lengkap sebelum/sesudah: BALANCING-REPORT.md.
+TRADE-OFFS: Counter window kini hanya dari TROLL/REVENGE pemain; late joiner tetap dirugikan (target H2H ~42% vs kembaran tepat waktu) agar join awal tetap dihargai. A-15.11 direvisi sebagian.
+IMPACTED DOCUMENTS: 15, 22, CANONICAL-CONSTANTS; config/game_rules.json, config/anti_abuse.json
+STATUS: ACCEPTED
+
+## DECISION ID: TW-DEC-014
+DATE: 2026-12-26
+TITLE: Anti-abuse mitigasi lunak terimplementasi (config/anti_abuse.json)
+CONTEXT: Dokumen 22 mensyaratkan pagar spam/harassment/multi-akun; Phase 4 roadmap mencatatnya belum dikerjakan. Prinsip Sean: semua bisa join gratis, personal rivalry utama, gift intervensi komedi bukan kemenangan, humor ke avatar/situasi.
+OPTIONS: (a) Blokir keras akun mencurigakan; (b) mitigasi lunak: nilai abuse menurun progresif, pemain legit tidak dihukum; (c) tanpa guard sampai LIVE.
+DECISION: Opsi (b). Vote burst/nama-mirip bobotnya menurun + cap vote efektif per target per jendela; join burst/nama-mirip antre ronde berikut; rate-limit chat per pemain+global + coalescing perintah identik; shield korban prank beruntun (efek visual diminished, revenge tetap bisa menembus); cap kesempatan counter per pengirim-target; dedup gift event_id + cooldown tier 3/4 arena-wide; username toxic disensor tampil, mirip host ditandai "(fans)"; notice berulang ke orang sama di-throttle, announcer tidak mengejek nama sama dalam 25 detik. Semua ambang di config/anti_abuse.json.
+REASON: Blokir keras menghukum legit (nama mirip, surge fans asli) dan mudah dihindari farmer sabar; mitigasi lunak membuat farming burst tidak worth it (simulasi: farmer 20 alt win 20,0% -> 7,3%) tanpa menutup pintu join gratis.
+TRADE-OFFS: Batas jujur dicatat di dokumen 22 + BALANCING-REPORT.md: multi-akun sabar, nama beda, vote pelan tidak bisa dibedakan dari fans asli hanya dari event chat; identitas sumber masih UNVERIFIED sampai fixture Phase 0.
+IMPACTED DOCUMENTS: 22, 15, 16, CANONICAL-CONSTANTS; config/anti_abuse.json
+STATUS: ACCEPTED
+
 ## Menambah keputusan baru
 
 1. Salin format di atas, nomor berikutnya berurutan.

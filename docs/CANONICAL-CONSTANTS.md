@@ -26,6 +26,8 @@ Semua dokumen WAJIB memakai nilai ini. Konflik = dokumen lain yang salah.
 - Cooldown: join 5 dtk/pemain, prank 8 dtk/pengirim, counter window 5 dtk, revenge 1x/fase/pemain, gift tier cooldown 5/10/20/45 dtk.
 - Like meter: 500 like = Community Chaos (config), reset sesudah trigger, cooldown 60 dtk.
 - Target performa (target awal, wajib profiling): 60 FPS, event-to-screen < 500 ms lokal, maks 24 karakter, maks 12 efek aktif bersamaan.
+- Balancing terukur simulasi (26 Des 2026, TW-DEC-013, `BALANCING-REPORT.md`): harness `tools/balance-sim.js` 2000 match x 8 skenario memakai MatchEngine nyata; gift tidak menaikkan win-rate material pada skill setara; late joiner (join sesudah CHALLENGE) komponen challenge netral 30 via config; gift tier 1/2 tidak membuka counter window (`counterable_tier_1_2=false`), korban tetap dapat revenge.
+- Anti-abuse mitigasi lunak (TW-DEC-014, `config/anti_abuse.json`): bobot vote burst/nama-mirip menurun + cap efektif per target/jendela, join burst antre, rate-limit chat per pemain+global + coalescing, shield korban beruntun (revenge menembus), dedup gift + cooldown tier 3/4 arena-wide, sensor username tampil + tanda impersonation host, throttle notice/announcer nama sama. Multi-akun sabar tidak bisa dicegah sempurna dari event chat saja.
 
 ## Aturan penulisan
 - Bahasa dokumen: Indonesia. Identifier/class/file/API: Inggris.

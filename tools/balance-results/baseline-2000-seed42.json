@@ -1,0 +1,647 @@
+{
+ "seed": 42,
+ "matchesPerScenario": 2000,
+ "scenarios": {
+  "mixed": {
+   "matches": 2000,
+   "playersPerMatch": 12,
+   "tagStats": {
+    "active": {
+     "n": 5732,
+     "winRatePct": 9.5,
+     "meanTotal": 55.07,
+     "meanRank": 5.44,
+     "meanGifts": 0
+    },
+    "spammer": {
+     "n": 1205,
+     "winRatePct": 3.4,
+     "meanTotal": 47.47,
+     "meanRank": 7.05,
+     "meanGifts": 0
+    },
+    "popular": {
+     "n": 1917,
+     "winRatePct": 24.4,
+     "meanTotal": 59.86,
+     "meanRank": 3.45,
+     "meanGifts": 0
+    },
+    "casual": {
+     "n": 6436,
+     "winRatePct": 2,
+     "meanTotal": 43.23,
+     "meanRank": 7.89,
+     "meanGifts": 0
+    },
+    "skilled": {
+     "n": 3355,
+     "winRatePct": 18.6,
+     "meanTotal": 61.56,
+     "meanRank": 4.02,
+     "meanGifts": 0
+    },
+    "whale4": {
+     "n": 454,
+     "winRatePct": 9.3,
+     "meanTotal": 54.94,
+     "meanRank": 5.49,
+     "meanGifts": 2
+    },
+    "passive": {
+     "n": 2813,
+     "winRatePct": 0,
+     "meanTotal": 24.56,
+     "meanRank": 10.66,
+     "meanGifts": 0
+    },
+    "gifter2": {
+     "n": 1165,
+     "winRatePct": 9.5,
+     "meanTotal": 54.81,
+     "meanRank": 5.53,
+     "meanGifts": 9
+    },
+    "late": {
+     "n": 473,
+     "winRatePct": 0,
+     "meanTotal": 41.43,
+     "meanRank": 8.56,
+     "meanGifts": 0
+    },
+    "whale1": {
+     "n": 450,
+     "winRatePct": 9.3,
+     "meanTotal": 54.51,
+     "meanRank": 5.52,
+     "meanGifts": 17
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 38.95,
+     "sd": 32.22,
+     "corrWithTotal": 0.65,
+     "corrWithWin": 0.43,
+     "winnerWasTopPct": 61
+    },
+    "voting": {
+     "mean": 37.1,
+     "sd": 30.26,
+     "corrWithTotal": 0.52,
+     "corrWithWin": 0.21,
+     "winnerWasTopPct": 30.2
+    },
+    "counter": {
+     "mean": 57.79,
+     "sd": 29.08,
+     "corrWithTotal": 0.61,
+     "corrWithWin": 0.21,
+     "winnerWasTopPct": 37.4
+    },
+    "activity": {
+     "mean": 77.79,
+     "sd": 21.71,
+     "corrWithTotal": 0.55,
+     "corrWithWin": 0.13,
+     "winnerWasTopPct": 35.6
+    }
+   },
+   "giftCorrWithWin": 0.01,
+   "giftCorrWithTotal": 0.09,
+   "leaderAfterMatchHeldPct": 61.3,
+   "comebackFromBottomHalfPct": 0.6,
+   "redTeamWinPct": 50.5,
+   "meanWinMargin": 7.43,
+   "meanTotal": 48.93
+  },
+  "paired-gifter2": {
+   "matches": 2000,
+   "playersPerMatch": 12,
+   "tagStats": {
+    "active": {
+     "n": 20000,
+     "winRatePct": 8.4,
+     "meanTotal": 62.08,
+     "meanRank": 6.47,
+     "meanGifts": 0
+    },
+    "twin": {
+     "n": 2000,
+     "winRatePct": 8.1,
+     "meanTotal": 62.29,
+     "meanRank": 6.4,
+     "meanGifts": 0
+    },
+    "gifter": {
+     "n": 2000,
+     "winRatePct": 7.6,
+     "meanTotal": 60.54,
+     "meanRank": 6.86,
+     "meanGifts": 9
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 41.57,
+     "sd": 30.54,
+     "corrWithTotal": 0.74,
+     "corrWithWin": 0.47,
+     "winnerWasTopPct": 63.5
+    },
+    "voting": {
+     "mean": 59.15,
+     "sd": 23.9,
+     "corrWithTotal": 0.57,
+     "corrWithWin": 0.24,
+     "winnerWasTopPct": 30.7
+    },
+    "counter": {
+     "mean": 71.72,
+     "sd": 15.92,
+     "corrWithTotal": 0.33,
+     "corrWithWin": 0.13,
+     "winnerWasTopPct": 21.2
+    },
+    "activity": {
+     "mean": 92.13,
+     "sd": 8.95,
+     "corrWithTotal": 0.15,
+     "corrWithWin": 0.05,
+     "winnerWasTopPct": 50.4
+    }
+   },
+   "giftCorrWithWin": -0.01,
+   "giftCorrWithTotal": -0.03,
+   "leaderAfterMatchHeldPct": 55.6,
+   "comebackFromBottomHalfPct": 1.5,
+   "redTeamWinPct": 51.4,
+   "meanWinMargin": 7.03,
+   "meanTotal": 61.97,
+   "headToHead": {
+    "gifterBeatstwinPct": 46,
+    "meanTotalDiff": -1.75,
+    "n": 1998
+   }
+  },
+  "paired-whale4": {
+   "matches": 2000,
+   "playersPerMatch": 12,
+   "tagStats": {
+    "active": {
+     "n": 20000,
+     "winRatePct": 8.6,
+     "meanTotal": 62.28,
+     "meanRank": 6.41,
+     "meanGifts": 0
+    },
+    "twin": {
+     "n": 2000,
+     "winRatePct": 6.8,
+     "meanTotal": 60.02,
+     "meanRank": 6.96,
+     "meanGifts": 0
+    },
+    "gifter": {
+     "n": 2000,
+     "winRatePct": 7.1,
+     "meanTotal": 60.43,
+     "meanRank": 6.91,
+     "meanGifts": 2
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 41.51,
+     "sd": 30.56,
+     "corrWithTotal": 0.73,
+     "corrWithWin": 0.47,
+     "winnerWasTopPct": 64.2
+    },
+    "voting": {
+     "mean": 59.4,
+     "sd": 23.89,
+     "corrWithTotal": 0.58,
+     "corrWithWin": 0.25,
+     "winnerWasTopPct": 33
+    },
+    "counter": {
+     "mean": 72.28,
+     "sd": 16.72,
+     "corrWithTotal": 0.35,
+     "corrWithWin": 0.13,
+     "winnerWasTopPct": 25
+    },
+    "activity": {
+     "mean": 90.64,
+     "sd": 9.94,
+     "corrWithTotal": 0.17,
+     "corrWithWin": 0.06,
+     "winnerWasTopPct": 46.5
+    }
+   },
+   "giftCorrWithWin": -0.01,
+   "giftCorrWithTotal": -0.04,
+   "leaderAfterMatchHeldPct": 54.9,
+   "comebackFromBottomHalfPct": 2.4,
+   "redTeamWinPct": 49.2,
+   "meanWinMargin": 6.95,
+   "meanTotal": 61.94,
+   "headToHead": {
+    "gifterBeatstwinPct": 50.2,
+    "meanTotalDiff": 0.41,
+    "n": 1997
+   }
+  },
+  "paired-whale1": {
+   "matches": 2000,
+   "playersPerMatch": 12,
+   "tagStats": {
+    "active": {
+     "n": 20000,
+     "winRatePct": 8.6,
+     "meanTotal": 62.1,
+     "meanRank": 6.45,
+     "meanGifts": 0
+    },
+    "twin": {
+     "n": 2000,
+     "winRatePct": 7.6,
+     "meanTotal": 61.54,
+     "meanRank": 6.62,
+     "meanGifts": 0
+    },
+    "gifter": {
+     "n": 2000,
+     "winRatePct": 6.7,
+     "meanTotal": 60.31,
+     "meanRank": 6.92,
+     "meanGifts": 17
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 41.56,
+     "sd": 30.62,
+     "corrWithTotal": 0.73,
+     "corrWithWin": 0.47,
+     "winnerWasTopPct": 62.8
+    },
+    "voting": {
+     "mean": 59.06,
+     "sd": 23.88,
+     "corrWithTotal": 0.57,
+     "corrWithWin": 0.24,
+     "winnerWasTopPct": 32.4
+    },
+    "counter": {
+     "mean": 71.66,
+     "sd": 15.88,
+     "corrWithTotal": 0.34,
+     "corrWithWin": 0.14,
+     "winnerWasTopPct": 23.1
+    },
+    "activity": {
+     "mean": 92.04,
+     "sd": 9.02,
+     "corrWithTotal": 0.15,
+     "corrWithWin": 0.06,
+     "winnerWasTopPct": 50.7
+    }
+   },
+   "giftCorrWithWin": -0.02,
+   "giftCorrWithTotal": -0.04,
+   "leaderAfterMatchHeldPct": 56,
+   "comebackFromBottomHalfPct": 2.2,
+   "redTeamWinPct": 49.5,
+   "meanWinMargin": 6.96,
+   "meanTotal": 61.91,
+   "headToHead": {
+    "gifterBeatstwinPct": 47.1,
+    "meanTotalDiff": -1.24,
+    "n": 1999
+   }
+  },
+  "whale": {
+   "matches": 2000,
+   "playersPerMatch": 12,
+   "tagStats": {
+    "casual": {
+     "n": 20000,
+     "winRatePct": 7.1,
+     "meanTotal": 50.6,
+     "meanRank": 6.62,
+     "meanGifts": 0
+    },
+    "activeFree": {
+     "n": 2000,
+     "winRatePct": 26.7,
+     "meanTotal": 64.57,
+     "meanRank": 3.47,
+     "meanGifts": 0
+    },
+    "whale": {
+     "n": 2000,
+     "winRatePct": 1.9,
+     "meanTotal": 43.14,
+     "meanRank": 8.36,
+     "meanGifts": 19
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 39.04,
+     "sd": 32.31,
+     "corrWithTotal": 0.69,
+     "corrWithWin": 0.42,
+     "winnerWasTopPct": 59
+    },
+    "voting": {
+     "mean": 58.55,
+     "sd": 24.43,
+     "corrWithTotal": 0.5,
+     "corrWithWin": 0.22,
+     "winnerWasTopPct": 31.1
+    },
+    "counter": {
+     "mean": 45.59,
+     "sd": 24.02,
+     "corrWithTotal": 0.51,
+     "corrWithWin": 0.24,
+     "winnerWasTopPct": 27.2
+    },
+    "activity": {
+     "mean": 69.78,
+     "sd": 16.78,
+     "corrWithTotal": 0.4,
+     "corrWithWin": 0.19,
+     "winnerWasTopPct": 31
+    }
+   },
+   "giftCorrWithWin": -0.07,
+   "giftCorrWithTotal": -0.17,
+   "leaderAfterMatchHeldPct": 51.7,
+   "comebackFromBottomHalfPct": 2,
+   "redTeamWinPct": 50.5,
+   "meanWinMargin": 7.88,
+   "meanTotal": 51.14,
+   "headToHead": {
+    "whaleBeatsactiveFreePct": 12.7,
+    "meanTotalDiff": -21.42,
+    "n": 1999
+   }
+  },
+  "vote-farm": {
+   "matches": 2000,
+   "playersPerMatch": 12,
+   "tagStats": {
+    "legitPopular": {
+     "n": 2000,
+     "winRatePct": 57.9,
+     "meanTotal": 63.27,
+     "meanRank": 1.84,
+     "meanGifts": 0
+    },
+    "farmer": {
+     "n": 2000,
+     "winRatePct": 20,
+     "meanTotal": 52.25,
+     "meanRank": 3.5,
+     "meanGifts": 0
+    },
+    "casual": {
+     "n": 20000,
+     "winRatePct": 2.2,
+     "meanTotal": 35.51,
+     "meanRank": 7.27,
+     "meanGifts": 0
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 39.14,
+     "sd": 32.29,
+     "corrWithTotal": 0.66,
+     "corrWithWin": 0.26,
+     "winnerWasTopPct": 37.7
+    },
+    "voting": {
+     "mean": 20.14,
+     "sd": 29.05,
+     "corrWithTotal": 0.59,
+     "corrWithWin": 0.55,
+     "winnerWasTopPct": 57.9
+    },
+    "counter": {
+     "mean": 44.59,
+     "sd": 23.71,
+     "corrWithTotal": 0.45,
+     "corrWithWin": 0.18,
+     "winnerWasTopPct": 25.7
+    },
+    "activity": {
+     "mean": 68.62,
+     "sd": 14.79,
+     "corrWithTotal": 0.28,
+     "corrWithWin": 0.08,
+     "winnerWasTopPct": 22.2
+    }
+   },
+   "giftCorrWithWin": 0,
+   "giftCorrWithTotal": 0,
+   "leaderAfterMatchHeldPct": 61.2,
+   "comebackFromBottomHalfPct": 2.6,
+   "redTeamWinPct": 50,
+   "meanWinMargin": 10.38,
+   "meanTotal": 39.22,
+   "headToHead": {
+    "farmerBeatslegitPopularPct": 26.2,
+    "meanTotalDiff": -11.02,
+    "n": 1999
+   }
+  },
+  "small-lobby": {
+   "matches": 2000,
+   "playersPerMatch": 4,
+   "tagStats": {
+    "gifter2": {
+     "n": 414,
+     "winRatePct": 27.8,
+     "meanTotal": 65.71,
+     "meanRank": 2.34,
+     "meanGifts": 9
+    },
+    "skilled": {
+     "n": 1148,
+     "winRatePct": 45.6,
+     "meanTotal": 74.14,
+     "meanRank": 1.84,
+     "meanGifts": 0
+    },
+    "casual": {
+     "n": 2055,
+     "winRatePct": 13.6,
+     "meanTotal": 54.38,
+     "meanRank": 2.8,
+     "meanGifts": 0
+    },
+    "passive": {
+     "n": 987,
+     "winRatePct": 1.6,
+     "meanTotal": 34.15,
+     "meanRank": 3.53,
+     "meanGifts": 0
+    },
+    "popular": {
+     "n": 623,
+     "winRatePct": 47.2,
+     "meanTotal": 65.98,
+     "meanRank": 1.84,
+     "meanGifts": 0
+    },
+    "active": {
+     "n": 1901,
+     "winRatePct": 31.1,
+     "meanTotal": 67.26,
+     "meanRank": 2.22,
+     "meanGifts": 0
+    },
+    "whale1": {
+     "n": 141,
+     "winRatePct": 30.5,
+     "meanTotal": 66.21,
+     "meanRank": 2.28,
+     "meanGifts": 17
+    },
+    "spammer": {
+     "n": 385,
+     "winRatePct": 18.4,
+     "meanTotal": 57.43,
+     "meanRank": 2.71,
+     "meanGifts": 0
+    },
+    "whale4": {
+     "n": 173,
+     "winRatePct": 36.4,
+     "meanTotal": 67.73,
+     "meanRank": 2.16,
+     "meanGifts": 2
+    },
+    "late": {
+     "n": 173,
+     "winRatePct": 2.3,
+     "meanTotal": 47.63,
+     "meanRank": 3.25,
+     "meanGifts": 0
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 55.54,
+     "sd": 34.6,
+     "corrWithTotal": 0.66,
+     "corrWithWin": 0.43,
+     "winnerWasTopPct": 64.7
+    },
+    "voting": {
+     "mean": 56.84,
+     "sd": 34.28,
+     "corrWithTotal": 0.56,
+     "corrWithWin": 0.39,
+     "winnerWasTopPct": 63.1
+    },
+    "counter": {
+     "mean": 57.72,
+     "sd": 29.37,
+     "corrWithTotal": 0.62,
+     "corrWithWin": 0.31,
+     "winnerWasTopPct": 51.6
+    },
+    "activity": {
+     "mean": 77.49,
+     "sd": 21.88,
+     "corrWithTotal": 0.55,
+     "corrWithWin": 0.21,
+     "winnerWasTopPct": 53.3
+    }
+   },
+   "giftCorrWithWin": 0.03,
+   "giftCorrWithTotal": 0.09,
+   "leaderAfterMatchHeldPct": 68.6,
+   "comebackFromBottomHalfPct": 9.3,
+   "redTeamWinPct": 48.7,
+   "meanWinMargin": 13.26,
+   "meanTotal": 59.77
+  },
+  "late-join": {
+   "matches": 2000,
+   "playersPerMatch": 12,
+   "tagStats": {
+    "active": {
+     "n": 20000,
+     "winRatePct": 9.1,
+     "meanTotal": 62.61,
+     "meanRank": 6.21,
+     "meanGifts": 0
+    },
+    "late": {
+     "n": 2000,
+     "winRatePct": 0,
+     "meanTotal": 49.87,
+     "meanRank": 9.74,
+     "meanGifts": 0
+    },
+    "onTime": {
+     "n": 2000,
+     "winRatePct": 8.9,
+     "meanTotal": 62.68,
+     "meanRank": 6.18,
+     "meanGifts": 0
+    }
+   },
+   "components": {
+    "challenge": {
+     "mean": 39.39,
+     "sd": 32.04,
+     "corrWithTotal": 0.75,
+     "corrWithWin": 0.47,
+     "winnerWasTopPct": 63.6
+    },
+    "voting": {
+     "mean": 59.35,
+     "sd": 23.9,
+     "corrWithTotal": 0.56,
+     "corrWithWin": 0.24,
+     "winnerWasTopPct": 30.7
+    },
+    "counter": {
+     "mean": 72.13,
+     "sd": 15.98,
+     "corrWithTotal": 0.32,
+     "corrWithWin": 0.13,
+     "winnerWasTopPct": 23.1
+    },
+    "activity": {
+     "mean": 92.67,
+     "sd": 7.78,
+     "corrWithTotal": 0.14,
+     "corrWithWin": 0.05,
+     "winnerWasTopPct": 49.5
+    }
+   },
+   "giftCorrWithWin": 0,
+   "giftCorrWithTotal": 0,
+   "leaderAfterMatchHeldPct": 56.9,
+   "comebackFromBottomHalfPct": 2.1,
+   "redTeamWinPct": 49,
+   "meanWinMargin": 7.09,
+   "meanTotal": 61.55,
+   "headToHead": {
+    "lateBeatsonTimePct": 20.5,
+    "meanTotalDiff": -12.81,
+    "n": 2000
+   }
+  }
+ },
+ "elapsedSeconds": 297.55
+}

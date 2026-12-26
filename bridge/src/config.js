@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./constants');
 const { CHALLENGE_BANK } = require('./challenge');
+const { DEFAULT_ANTI_ABUSE } = require('./antiabuse');
 
 const DEFAULT_CONFIG_DIR = path.join(__dirname, '..', '..', 'config');
 
@@ -39,6 +40,16 @@ function canonicalConfig() {
       wrongAnswerCooldownSeconds: 2,
       bank: CHALLENGE_BANK,
     },
+    // Scoring knobs (docs/15 assumptions A-15.3/A-15.4/A-15.5), tunable via
+    // game_rules.json "scoring" without touching canonical weights 30/30/25/15.
+    scoring: {
+      voteDenominatorMin: C.VOTE_DENOMINATOR_MIN,
+      counterNeutralPoints: 50,
+      lateJoinChallengePoints: 0, // docs/15 A-15.2; config may soften
+      activityCaps: { EARLY: 1, MATCH: 4, REVENGE: 3, FINAL_CHAOS: 2, VOTE: 1 },
+      activityMaxPoints: C.ACTIVITY_MAX_POINTS,
+    },
+    antiAbuse: structuredClone(DEFAULT_ANTI_ABUSE),
     sources: {}, // file -> 'loaded' | 'fallback'
   };
 }
@@ -114,6 +125,31 @@ function loadConfig({ dir = DEFAULT_CONFIG_DIR, logger } = {}) {
         rules.challenge.wrong_answer_cooldown_seconds, cfg.challenge.wrongAnswerCooldownSeconds);
       if (Array.isArray(rules.challenge.word_bank) && rules.challenge.word_bank.length) {
         cfg.challenge.bank = rules.challenge.word_bank;
+      }
+    }
+    if (rules.scoring && typeof rules.scoring === 'object') {
+      const s = rules.scoring;
+      cfg.scoring.voteDenominatorMin = positive(
+        s.vote_denominator_min, cfg.scoring.voteDenominatorMin);
+      const neutral = Number(s.counter_neutral_points);
+      if (Number.isFinite(neutral) && neutral >= 0 && neutral <= 100) {
+        cfg.scoring.counterNeutralPoints = neutral;
+      } else if (s.counter_neutral_points !== undefined) {
+        warn('scoring.counter_neutral_points', s.counter_neutral_points);
+      }
+      const lateJoin = Number(s.late_join_challenge_points);
+      if (Number.isFinite(lateJoin) && lateJoin >= 0 && lateJoin <= 100) {
+        cfg.scoring.lateJoinChallengePoints = lateJoin;
+      } else if (s.late_join_challenge_points !== undefined) {
+        warn('scoring.late_join_challenge_points', s.late_join_challenge_points);
+      }
+      if (s.activity_caps && typeof s.activity_caps === 'object') {
+        for (const bucket of Object.keys(cfg.scoring.activityCaps)) {
+          const v = nonNegative(s.activity_caps[bucket], null);
+          if (v !== null) cfg.scoring.activityCaps[bucket] = Math.floor(v);
+        }
+        cfg.scoring.activityMaxPoints = Object.values(cfg.scoring.activityCaps)
+          .reduce((sum, v) => sum + v, 0) || cfg.scoring.activityMaxPoints;
       }
     }
   }
@@ -200,6 +236,67 @@ function loadConfig({ dir = DEFAULT_CONFIG_DIR, logger } = {}) {
     if (performance.targets) {
       cfg.maxActiveEffects = Math.floor(positive(
         performance.targets.max_active_effects, cfg.maxActiveEffects));
+    }
+  }
+
+  const antiAbuse = readJson(dir, 'anti_abuse.json', logger, cfg.sources);
+  if (antiAbuse) {
+    // snake_case config -> camelCase guard settings; invalid = canonical
+    // default per field (never crash, never silently disable a guard).
+    const num = (section, key, target, targetKey) => {
+      const v = antiAbuse[section] && antiAbuse[section][key];
+      if (v === undefined) return;
+      const n = nonNegative(v, null);
+      if (n !== null) cfg.antiAbuse[target][targetKey] = n;
+      else warn(`anti_abuse.${section}.${key}`, v);
+    };
+    num('vote', 'burst_window_seconds', 'vote', 'burstWindowSeconds');
+    num('vote', 'burst_free_votes', 'vote', 'burstFreeVotes');
+    num('vote', 'burst_decay_per_vote', 'vote', 'burstDecayPerVote');
+    num('vote', 'min_weight', 'vote', 'minWeight');
+    num('vote', 'cap_window_seconds', 'vote', 'capWindowSeconds');
+    num('vote', 'effective_cap_per_window', 'vote', 'effectiveCapPerWindow');
+    num('vote', 'similar_name_window_seconds', 'vote', 'similarNameWindowSeconds');
+    num('vote', 'similar_name_min_cluster', 'vote', 'similarNameMinCluster');
+    num('vote', 'similar_name_weight_factor', 'vote', 'similarNameWeightFactor');
+    num('join', 'burst_capacity', 'join', 'burstCapacity');
+    num('join', 'refill_per_second', 'join', 'refillPerSecond');
+    num('join', 'similar_name_active_cap', 'join', 'similarNameActiveCap');
+    num('chat', 'per_user_capacity', 'chat', 'perUserCapacity');
+    num('chat', 'per_user_refill_per_second', 'chat', 'perUserRefillPerSecond');
+    num('chat', 'global_capacity', 'chat', 'globalCapacity');
+    num('chat', 'global_refill_per_second', 'chat', 'globalRefillPerSecond');
+    num('chat', 'coalesce_window_seconds', 'chat', 'coalesceWindowSeconds');
+    num('prank_shield', 'max_hits_in_window', 'prankShield', 'maxHitsInWindow');
+    num('prank_shield', 'window_seconds', 'prankShield', 'windowSeconds');
+    num('prank_shield', 'shield_seconds', 'prankShield', 'shieldSeconds');
+    num('prank_shield', 'diminished_duration_factor', 'prankShield', 'diminishedDurationFactor');
+    num('counter_opportunity', 'max_per_sender_target_per_match',
+      'counterOpportunity', 'maxPerSenderTargetPerMatch');
+    num('gift', 'dedup_window_seconds', 'gift', 'dedupWindowSeconds');
+    if (antiAbuse.gift && typeof antiAbuse.gift.counterable_tier_1_2 === 'boolean') {
+      cfg.antiAbuse.gift.counterableTier12 = antiAbuse.gift.counterable_tier_1_2;
+    }
+    num('notice', 'repeat_cooldown_seconds', 'notice', 'repeatCooldownSeconds');
+    num('notice', 'announcer_same_target_cooldown_seconds',
+      'notice', 'announcerSameTargetCooldownSeconds');
+    num('username', 'max_display_length', 'username', 'maxDisplayLength');
+    num('username', 'impersonation_similarity', 'username', 'impersonationSimilarity');
+    const tiers = antiAbuse.gift && antiAbuse.gift.global_tier_cooldown_seconds;
+    if (tiers && typeof tiers === 'object') {
+      for (let t = 1; t <= 4; t += 1) {
+        const v = nonNegative(tiers[`tier_${t}`] ?? tiers[t], null);
+        if (v !== null) cfg.antiAbuse.gift.globalTierCooldownSeconds[t] = v;
+      }
+    }
+    const uname = antiAbuse.username || {};
+    if (Array.isArray(uname.host_names)) {
+      cfg.antiAbuse.username.hostNames =
+        uname.host_names.filter((n) => typeof n === 'string' && n);
+    }
+    if (Array.isArray(uname.blocked_words)) {
+      cfg.antiAbuse.username.blockedWords =
+        uname.blocked_words.filter((n) => typeof n === 'string' && n);
     }
   }
 

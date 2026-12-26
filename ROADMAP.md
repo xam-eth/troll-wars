@@ -71,7 +71,8 @@ klaim terukur.
 - [x] Client TikFinity defensif + reconnect backoff (parser ⚠️ UNVERIFIED)
 - [x] Skeleton Godot 4.4 portrait 1080x1920 tersambung ke bridge,
   state BOOT/CONNECTING/IDLE/RECONNECTING/ERROR
-- [x] Test `node:test` 33/33 hijau (skor/voting/match + config/challenge/audio) +
+- [x] Test `node:test` 54/54 hijau (skor/voting/match + config/challenge/audio +
+  anti-abuse/beban + regresi balancing simulasi) +
   Godot headless end-to-end satu match penuh SMOKE_OK (TW_SPEED=20)
 - [x] Config loader penuh dari `config/*.json` di bridge
   (`bridge/src/config.js`: fase, cooldown, bobot skor, like meter, maks
@@ -101,17 +102,27 @@ klaim terukur.
 - [x] Skor 30/30/25/15 (Challenge/Voting/Counter/Activity), gift tanpa
   skor kemenangan
 - [x] Leaderboard + result screen + reset otomatis antar-match
-- [ ] Balancing gift economy (tier 1–4, cooldown 5/10/20/45 dtk) — butuh
-  data LIVE nyata, bukan tebakan
+- [x] Balancing berbasis simulasi (26 Des 2026, TW-DEC-013): harness
+  `tools/balance-sim.js` 2000 match × 8 skenario memakai MatchEngine
+  nyata — gift tidak menaikkan win-rate material setara-skill
+  (H2H 49,7–51,4%), whale malas kalah dari aktif gratis (13,3%),
+  late-join netral 30, gift tier 1/2 tidak membuka counter; bobot
+  30/30/25/15 tidak diubah. Laporan: `BALANCING-REPORT.md`.
+  Balancing final tetap wajib diuji dari data LIVE nyata.
 
 ## Phase 4 — TikTok Integration (0%, gerbangnya Phase 0)
 
 - [ ] Event nyata TikFinity → normalisasi → queue → game, end-to-end ⚠️
 - [ ] Mapping gift nyata ke tier/aksi di `config/gifts.json` ⚠️
-- [ ] Dedup + rate limiting terbukti di beban event nyata (100 gift
-  bersamaan, spam JOIN, dll.)
-- [ ] Anti-abuse multi-akun + moderasi username/komentar
-  (`docs/22_SECURITY_AND_ABUSE_PREVENTION.md`)
+- [x] Dedup + rate limiting teruji beban simulasi (100 gift bersamaan,
+  50 JOIN, spam TROLL, prank menumpuk, fase berganti saat gift antre);
+  bukti beban event nyata menunggu fixture Phase 0
+- [x] Anti-abuse multi-akun + moderasi username terimplementasi
+  (TW-DEC-014, `config/anti_abuse.json`, docs/22 §13): bobot vote
+  burst/nama-mirip menurun + cap efektif, join burst antre, shield
+  korban beruntun (revenge menembus), sensor username + tanda
+  impersonation host, dedup gift + cooldown tier arena-wide.
+  Batas jujur: multi-akun sabar tidak bisa dicegah sempurna.
 - [ ] Recovery: TikFinity putus di tengah match, queue tidak hilang
 
 ## Phase 5 — UI/Effects (±45%)
@@ -130,9 +141,11 @@ klaim terukur.
 
 ## Phase 6 — Testing (±20%)
 
-- [x] Test otomatis bridge (handshake, queue, normalizer) 12/12
+- [x] Test otomatis bridge 54/54 (handshake, queue, normalizer, match,
+  config/challenge/audio, anti-abuse/beban, balancing simulasi)
 - [x] Smoke test Godot headless melawan simulator
-- [ ] Soak test + simulasi beban event (burst, spam, fase berganti saat gift)
+- [x] Simulasi beban event (burst, spam, fase berganti saat gift) di
+  `tests/antiabuse.test.js`; soak test durasi panjang belum
 - [ ] Uji di Windows Sean (jendela Godot, performa, firewall) ⏳
 - [ ] LIVE test terkendali dengan penonton nyata ⏳⚠️
 
@@ -154,4 +167,6 @@ klaim terukur.
    1 poin/pemain/ronde) menggantikan tap race 26 Des 2026. Sisa: verdict
    visual Sean, balancing dari data LIVE.
 4. ✅ Audio diegetic + non-diegetic prosedural orisinal (26 Des 2026).
-5. Phase 6–7: uji Windows/OBS, LIVE test, balancing dari data nyata.
+5. ✅ Balancing simulasi + anti-abuse (26 Des 2026, TW-DEC-013/014,
+   `BALANCING-REPORT.md`); prototype announcer anti-repeat nama sama.
+6. Phase 6–7: uji Windows/OBS, LIVE test, balancing ulang dari data nyata.

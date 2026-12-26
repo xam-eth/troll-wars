@@ -146,6 +146,8 @@ var sfx_last_at: Dictionary = {}
 var announcer_voice := ""
 var announcer_last_at := -99.0
 var mock_last_at := -99.0
+var mock_last_name := ""
+var mock_last_name_at := -99.0
 var last_countdown := 99
 var prev_state_name := ""
 const SFX_NAMES := ["sfx_crowd_cheer", "sfx_crowd_oooh", "sfx_gift_in",
@@ -1149,8 +1151,12 @@ func _on_prank(payload: Dictionary, kind: String) -> void:
 		_play_sfx("sfx_revenge_sting", -5.0, true)
 		_play_sfx("sfx_crowd_oooh", -9.0)
 		_announce("Revenge! %s membalas ke %s!" % [src_name, target_name], 1)
-	elif elapsed - mock_last_at >= 7.0:
+	elif elapsed - mock_last_at >= 7.0 and not (target_name == mock_last_name and elapsed - mock_last_name_at < 25.0):
+		# Anti-abuse (docs/22): jangan mengejek avatar orang yang sama
+		# berulang; nama sama kena jeda 25 dtk (config/anti_abuse.json).
 		mock_last_at = elapsed
+		mock_last_name = target_name
+		mock_last_name_at = elapsed
 		_announce(MOCK_LINES[randi() % MOCK_LINES.size()] % [target_name, _prank_label(prank_id).to_lower()], 0)
 	_apply_prank(target, prank_id)
 	if payload.has("counter_window_real_seconds") and players.has(target):

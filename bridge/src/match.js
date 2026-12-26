@@ -17,8 +17,12 @@
 // cooldowns/windows scale with it, so gameplay ratios never change.
 // All durations in payloads: *_seconds = match seconds, *_real_seconds =
 // wall-clock seconds Godot should animate with.
-const { TEAMS, ACTIVITY_MAX_POINTS, VOTE_DENOMINATOR_MIN } = require('./constants');
+const { TEAMS } = require('./constants');
 const { canonicalConfig } = require('./config');
+const {
+  VoteGuard, PrankShield, GiftGuard, NoticeThrottle, JoinGuard,
+  sanitizeDisplayName, nameBase,
+} = require('./antiabuse');
 const {
   CHALLENGE_MAX_POINTS, normalizeAnswer, questionsForRound, pointsFor,
 } = require('./challenge');
@@ -64,6 +68,28 @@ class MatchEngine {
     this.senderPrankAt = new Map(); // cooldown for non-player senders too
     this.senderGiftAt = new Map(); // `${user_id}:${tier}` -> matchMs
     this.lastResult = null;
+    // Anti-abuse guards (docs/22, config/anti_abuse.json): soft mitigations
+    // for vote farming, prank stacking, gift replay/chain ultimates, join
+    // bursts, repeat notices, toxic/impersonating display names.
+    const aa = this.config.antiAbuse;
+    this.voteGuard = new VoteGuard(aa.vote);
+    this.prankShield = new PrankShield(aa.prankShield);
+    this.giftGuard = new GiftGuard(aa.gift);
+    this.noticeThrottle = new NoticeThrottle(aa.notice);
+    this.joinGuard = new JoinGuard(aa.join);
+    this.counterOppsByPair = new Map(); // `${senderId}->${targetId}` -> count
+    this.displayNameCache = new Map(); // user_id -> {display, flag}
+  }
+
+  // Screen-safe display name for any user (player or audience sender).
+  displayName(user) {
+    const cached = this.displayNameCache.get(user.id);
+    if (cached && cached.raw === user.username) return cached;
+    const { display, flag } = sanitizeDisplayName(
+      user.username, this.config.antiAbuse.username);
+    const entry = { raw: user.username, display, flag };
+    this.displayNameCache.set(user.id, entry);
+    return entry;
   }
 
   // --- clock ---------------------------------------------------------------
@@ -107,7 +133,12 @@ class MatchEngine {
       nowMs - scheduledStartMatchMs < this.phaseDurationSeconds(state) * 1000)
       ? scheduledStartMatchMs : nowMs;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
-    if (state === 'CHALLENGE') this.startChallenge();
+    if (state === 'CHALLENGE') {
+      // Everyone already registered had their chance at the challenge;
+      // players joining from JOIN onward are late joiners (docs/15 A-15.2).
+      for (const p of this.players.values()) p.presentForChallenge = true;
+      this.startChallenge();
+    }
     if (state === 'JOIN') this.finishChallenge();
     if (state === 'MATCH') this.pairRivals();
     if (state === 'RESULT') this.publishResult();
@@ -154,6 +185,9 @@ class MatchEngine {
       p.counterWindow = null; p.rivalId = null;
     }
     this.votesByVoter.clear();
+    this.voteGuard.reset();
+    this.prankShield.reset();
+    this.counterOppsByPair.clear();
     this.promoteQueued();
     this.reslot();
     this.notice('round_reset', `Ronde ${this.round} dimulai! Skor direset.`);
@@ -164,11 +198,14 @@ class MatchEngine {
   teamPlayers(team) { return this.activePlayers().filter((p) => p.team === team); }
 
   newPlayer(user, team) {
+    const { display, flag } = this.displayName(user);
     return {
-      user_id: user.id, username: user.username, team, active: false, queued: true,
+      user_id: user.id, username: display, rawUsername: user.username,
+      nameFlag: flag, team, active: false, queued: true,
       joinSeq: (this.joinSeq += 1), slot: -1, rivalId: null,
       challengePoints: 0, votes: 0, counterSuccess: 0, counterOpportunities: 0,
       activityPoints: 0, activityByBucket: {}, revengeReady: false,
+      presentForChallenge: this.state === 'CHALLENGE' || this.state === 'IDLE',
       revengeUsed: false, lastAttackerId: null, counterWindow: null, lastJoinAtMatchMs: 0,
     };
   }
@@ -196,10 +233,22 @@ class MatchEngine {
       player = this.newPlayer(user, preferredTeam || 'RED');
       this.players.set(user.id, player);
     }
-    player.username = user.username;
+    const { display, flag } = this.displayName(user);
+    player.username = display;
+    player.rawUsername = user.username;
+    player.nameFlag = flag;
     player.lastJoinAtMatchMs = nowMs;
     const joinPhase = ['IDLE', 'CHALLENGE', 'JOIN'].includes(this.state);
-    const team = joinPhase ? this.pickTeam(preferredTeam) : null;
+    let team = joinPhase ? this.pickTeam(preferredTeam) : null;
+    if (team && this.activePlayers().length < this.config.maxPlayers) {
+      // Anti-abuse: join burst / similar-name flood queues for next round
+      // instead of filling the arena (soft: nobody is rejected outright).
+      const verdict = this.joinGuard.decide({
+        username: user.username, nowMs,
+        activeBases: this.activePlayers().map((p) => nameBase(p.rawUsername)),
+      });
+      if (verdict === 'queue') team = null;
+    }
     if (team && this.activePlayers().length < this.config.maxPlayers) {
       player.team = team; player.active = true; player.queued = false;
       this.reslot();
@@ -222,6 +271,7 @@ class MatchEngine {
       user_id: player.user_id, username: player.username, team: player.team,
       active: player.active, queued: player.queued, slot: player.slot,
       rival_user_id: player.rivalId, round: this.round,
+      ...(player.nameFlag ? { name_flag: player.nameFlag } : {}),
     };
   }
 
@@ -318,13 +368,14 @@ class MatchEngine {
   // --- scoring ------------------------------------------------------------------
   activityBucket() {
     if (this.state === 'CHALLENGE' || this.state === 'JOIN' || this.state === 'IDLE') return 'EARLY';
-    return ACTIVITY_CAPS[this.state] ? this.state : null;
+    return this.config.scoring.activityCaps[this.state] ? this.state : null;
   }
 
   addActivity(player, bucket) {
-    if (!player || !bucket || !ACTIVITY_CAPS[bucket]) return false;
+    const caps = this.config.scoring.activityCaps;
+    if (!player || !bucket || !caps[bucket]) return false;
     const used = player.activityByBucket[bucket] || 0;
-    if (used >= ACTIVITY_CAPS[bucket]) return false;
+    if (used >= caps[bucket]) return false;
     player.activityByBucket[bucket] = used + 1;
     player.activityPoints += 1;
     return true;
@@ -335,12 +386,20 @@ class MatchEngine {
     const maxVotes = active.reduce((m, p) => Math.max(m, p.votes), 0);
     const scores = new Map();
     for (const p of active) {
-      const challenge = Math.min(100, (100 * p.challengePoints) / CHALLENGE_MAX_POINTS);
-      const voting = (100 * p.votes) / Math.max(maxVotes, VOTE_DENOMINATOR_MIN);
-      // docs/15 A-15.4 proposal: never targeted -> neutral 50, not 0.
+      // Late joiners (joined after CHALLENGE) get the config neutral
+      // challenge component instead of a hard 0 when configured; players
+      // who were present and scored 0 keep 0 (they had their chance).
+      const challenge = p.challengePoints === 0 && !p.presentForChallenge
+        ? this.config.scoring.lateJoinChallengePoints
+        : Math.min(100, (100 * p.challengePoints) / CHALLENGE_MAX_POINTS);
+      const voting = (100 * p.votes) /
+        Math.max(maxVotes, this.config.scoring.voteDenominatorMin);
+      // docs/15 A-15.4: never targeted -> neutral points, not 0 (config knob).
       const counter = p.counterOpportunities === 0
-        ? 50 : (100 * p.counterSuccess) / p.counterOpportunities;
-      const activity = (100 * Math.min(p.activityPoints, ACTIVITY_MAX_POINTS)) / ACTIVITY_MAX_POINTS;
+        ? this.config.scoring.counterNeutralPoints
+        : (100 * p.counterSuccess) / p.counterOpportunities;
+      const activityMax = this.config.scoring.activityMaxPoints;
+      const activity = (100 * Math.min(p.activityPoints, activityMax)) / activityMax;
       const w = this.config.scoreWeights;
       const total = w.challenge * challenge + w.voting * voting +
         w.counter * counter + w.activity * activity;
@@ -361,7 +420,8 @@ class MatchEngine {
             challenge: round2(s.challenge), voting: round2(s.voting),
             counter: round2(s.counter), activity: round2(s.activity),
           },
-          votes: p.votes, challenge_points: p.challengePoints,
+          votes: round2(p.votes), challenge_points: p.challengePoints,
+          ...(p.nameFlag ? { name_flag: p.nameFlag } : {}),
           counter_success: p.counterSuccess, counter_opportunities: p.counterOpportunities,
           activity_points: p.activityPoints, revenge_ready: p.revengeReady,
           _joinSeq: p.joinSeq,
@@ -431,7 +491,8 @@ class MatchEngine {
       speed: this.speed,
       players: [...this.players.values()].sort((a, b) => a.joinSeq - b.joinSeq).map((p) => ({
         user_id: p.user_id, username: p.username, team: p.team, active: p.active,
-        queued: p.queued, slot: p.slot, rival_user_id: p.rivalId, votes: p.votes,
+        queued: p.queued, slot: p.slot, rival_user_id: p.rivalId, votes: round2(p.votes),
+        ...(p.nameFlag ? { name_flag: p.nameFlag } : {}),
         score: p.active ? round2(scores.get(p.user_id).total) : 0,
         revenge_ready: p.revengeReady,
       })),
@@ -443,8 +504,23 @@ class MatchEngine {
     };
   }
 
+  // Repeatable per-user notices are throttled (anti-abuse): spam commands
+  // must not flood the screen/announcer with the same nag about one person.
+  static THROTTLED_NOTICES = new Set([
+    'prank_cooldown', 'gift_cooldown', 'gift_rejected_phase', 'counter_failed',
+    'challenge_wrong', 'challenge_hint', 'challenge_already_scored',
+    'troll_rejected_phase', 'revenge_not_ready', 'revenge_rejected_phase',
+    'team_locked', 'team_full', 'no_target', 'vote_self_rejected',
+    'vote_target_not_found', 'vote_closed',
+  ]);
+
   notice(notice, message, extra = {}) {
+    if (MatchEngine.THROTTLED_NOTICES.has(notice) &&
+        !this.noticeThrottle.allow(notice, extra.user_id, this.syncClock())) {
+      return false;
+    }
     this.emit('SYSTEM', 'SYSTEM_NOTICE', { notice, message, round: this.round, state: this.state, ...extra });
+    return true;
   }
 
   // --- gameplay actions -----------------------------------------------------------
@@ -611,16 +687,46 @@ class MatchEngine {
     return pool[Math.floor(this.rng() * pool.length)];
   }
 
-  applyPrankToTarget(target, sourceUser, prankId, { counterable = true } = {}) {
-    target.counterOpportunities += counterable ? 1 : 0;
+  // Anti-abuse: a victim hit repeatedly in a short window gains a shield —
+  // further pranks are visual-only (diminished duration, no new counter
+  // opportunity, no revenge refresh) until it expires. Revenge bypasses
+  // the shield (revenge tetap bisa) and the victim's own revenge right is
+  // never removed by being shielded. Separately, one sender can create at
+  // most N counter opportunities on the same target per match, so gift/
+  // troll spam cannot dilute or farm the target's counter ratio.
+  applyPrankToTarget(target, sourceUser, prankId,
+    { counterable = true, bypassShield = false } = {}) {
+    const nowMs = this.syncClock();
+    const { shielded } = this.prankShield.registerHit(
+      target.user_id, nowMs, { bypass: bypassShield });
+    if (shielded) return { shielded: true, counterable: false };
+    let effectiveCounterable = counterable;
+    if (counterable && !bypassShield) {
+      const pairKey = `${sourceUser.id}->${target.user_id}`;
+      const used = this.counterOppsByPair.get(pairKey) || 0;
+      if (used >= this.config.antiAbuse.counterOpportunity.maxPerSenderTargetPerMatch) {
+        effectiveCounterable = false;
+      } else {
+        this.counterOppsByPair.set(pairKey, used + 1);
+      }
+    }
+    target.counterOpportunities += effectiveCounterable ? 1 : 0;
     target.revengeReady = true;
     target.lastAttackerId = sourceUser.id;
-    if (counterable) {
+    if (effectiveCounterable) {
       target.counterWindow = {
-        untilMatchMs: this.syncClock() + this.config.cooldowns.counterWindow * 1000,
+        untilMatchMs: nowMs + this.config.cooldowns.counterWindow * 1000,
         attackerId: sourceUser.id, prankId,
       };
     }
+    return { shielded: false, counterable: effectiveCounterable };
+  }
+
+  prankDurationMs(prankId, shielded) {
+    const base = (this.config.prankDurations[prankId] || 6) * 1000;
+    return shielded
+      ? Math.round(base * this.config.antiAbuse.prankShield.diminishedDurationFactor)
+      : base;
   }
 
   counterWindowFields() {
@@ -652,12 +758,14 @@ class MatchEngine {
     if (!target) { this.notice('no_target', 'Belum ada lawan di arena.', { user_id: user.id }); return false; }
     this.senderPrankAt.set(user.id, nowMs);
     const prankId = this.validPrank(prankArg) || this.nextPrank();
-    this.applyPrankToTarget(target, user, prankId);
+    const { shielded } = this.applyPrankToTarget(target, user, prankId);
     if (sourcePlayer) this.addActivity(sourcePlayer, this.activityBucket());
     this.emit('PLAYER_COMMAND', 'PRANK_TRIGGER', {
-      prank_id: prankId, source_user_id: user.id, source_username: user.username,
+      prank_id: prankId, source_user_id: user.id,
+      source_username: this.displayName(user).display,
       target_user_id: target.user_id, target_username: target.username,
-      duration_ms: (this.config.prankDurations[prankId] || 6) * 1000, ...this.counterWindowFields(),
+      shielded, duration_ms: this.prankDurationMs(prankId, shielded),
+      ...this.counterWindowFields(),
     });
     this.emitScore();
     return true;
@@ -714,7 +822,8 @@ class MatchEngine {
     player.revengeUsed = true;
     player.revengeReady = false;
     const prankId = this.validPrank(prankArg) || this.nextPrank();
-    this.applyPrankToTarget(target, user, prankId);
+    // Revenge bypasses the victim shield: revenge tetap bisa.
+    this.applyPrankToTarget(target, user, prankId, { bypassShield: true });
     this.addActivity(player, 'REVENGE');
     this.emit('PLAYER_COMMAND', 'REVENGE_TRIGGER', {
       prank_id: prankId, source_user_id: player.user_id, source_username: player.username,
@@ -730,42 +839,59 @@ class MatchEngine {
       this.notice('vote_closed', 'Voting sudah ditutup, skor dibekukan.', { user_id: voter.id });
       return false;
     }
-    const target = this.activePlayers()
-      .find((p) => p.username.toLowerCase() === String(targetUsername || '').toLowerCase());
+    const wanted = String(targetUsername || '').toLowerCase();
+    const target = this.activePlayers().find((p) =>
+      p.username.toLowerCase() === wanted ||
+      (p.rawUsername || '').toLowerCase() === wanted);
     if (!target) {
-      this.notice('vote_target_not_found', `Vote gagal: ${targetUsername} tidak di arena.`, { user_id: voter.id });
+      this.notice('vote_target_not_found', 'Vote gagal: target tidak di arena.', { user_id: voter.id });
       return false;
     }
     if (target.user_id === voter.id) {
-      this.notice('vote_self_rejected', `${voter.username}: tidak bisa vote diri sendiri.`, { user_id: voter.id });
+      this.notice('vote_self_rejected',
+        `${this.displayName(voter).display}: tidak bisa vote diri sendiri.`,
+        { user_id: voter.id });
       return false;
     }
     // config/cooldowns.json: one active vote per viewer, revote replaces.
-    const previousId = this.votesByVoter.get(voter.id);
+    // Anti-abuse (docs/22): burst / similar-name farming votes weigh less
+    // and effective votes per target per window are capped; paced legit
+    // voting always weighs 1. p.votes is therefore an effective-vote float.
+    const previous = this.votesByVoter.get(voter.id);
     let replaced = false;
-    if (previousId && previousId !== target.user_id) {
-      const prev = this.players.get(previousId);
-      if (prev) prev.votes = Math.max(0, prev.votes - 1);
+    if (previous && previous.targetId !== target.user_id) {
+      const prev = this.players.get(previous.targetId);
+      if (prev) prev.votes = Math.max(0, prev.votes - previous.weight);
       replaced = true;
     }
-    if (previousId !== target.user_id) target.votes += 1;
-    this.votesByVoter.set(voter.id, target.user_id);
+    let weight = previous && previous.targetId === target.user_id
+      ? previous.weight : 0;
+    if (!previous || previous.targetId !== target.user_id) {
+      weight = this.voteGuard.weightFor({
+        voterId: voter.id, username: voter.username,
+        targetId: target.user_id, nowMs: this.syncClock(),
+      });
+      target.votes += weight;
+    }
+    this.votesByVoter.set(voter.id, { targetId: target.user_id, weight });
     const voterPlayer = this.players.get(voter.id);
     if (voterPlayer && voterPlayer.active) this.addActivity(voterPlayer, 'VOTE');
     this.emit('COMMUNITY', 'VOTE_CAST', {
-      voter_user_id: voter.id, voter_username: voter.username,
+      voter_user_id: voter.id, voter_username: this.displayName(voter).display,
       target_user_id: target.user_id, target_username: target.username,
-      target_votes: target.votes, total_votes: this.votesByVoter.size, replaced,
+      target_votes: round2(target.votes), vote_weight: weight,
+      total_votes: this.votesByVoter.size, replaced,
     });
     this.emitScore();
     return true;
   }
 
   // Gift = comedy intervention only. No score, no activity points, ever.
-  gift(user, { tier, prankArg = null, giftLabel = null } = {}) {
+  gift(user, { tier, prankArg = null, giftLabel = null, eventId = null } = {}) {
     if (!tier || tier < 1 || tier > 4) return false;
     if (!BATTLE_PHASES.includes(this.state)) {
-      this.notice('gift_rejected_phase', `Gift tier ${tier} dari ${user.username} ditahan: battle belum mulai.`,
+      this.notice('gift_rejected_phase',
+        `Gift tier ${tier} dari ${this.displayName(user).display} ditahan: battle belum mulai.`,
         { user_id: user.id });
       return false;
     }
@@ -774,7 +900,21 @@ class MatchEngine {
     const cooldown = this.config.cooldowns.giftTier[tier] * 1000;
     const lastGift = this.senderGiftAt.has(key) ? this.senderGiftAt.get(key) : -Infinity;
     if (nowMs - lastGift < cooldown) {
-      this.notice('gift_cooldown', `${user.username}: gift tier ${tier} cooldown.`, { user_id: user.id });
+      this.notice('gift_cooldown',
+        `${this.displayName(user).display}: gift tier ${tier} cooldown.`,
+        { user_id: user.id });
+      return false;
+    }
+    // Anti-abuse: replayed gift event_id is ignored; tier 3/4 also have an
+    // arena-wide cooldown so ultimates cannot be chained by a whale team.
+    const giftRejection = this.giftGuard.check({ eventId, tier, nowMs });
+    if (giftRejection) {
+      this.logger?.info('gift_rejected_antiabuse', {
+        reason: giftRejection, tier, user_id: user.id,
+      });
+      this.notice('gift_cooldown',
+        `${this.displayName(user).display}: gift tier ${tier} ditahan sebentar.`,
+        { user_id: user.id });
       return false;
     }
     const source = this.players.get(user.id);
@@ -785,24 +925,36 @@ class MatchEngine {
     const teamTargets = this.teamPlayers(opponentTeam);
     if (!teamTargets.length) { this.notice('no_target', 'Belum ada target gift.', { user_id: user.id }); return false; }
     this.senderGiftAt.set(key, nowMs);
+    this.giftGuard.record({ eventId, tier, nowMs });
     const prankId = this.validPrank(prankArg) || this.config.giftTierDefaultPrank[tier];
     let targets;
+    let shieldedTargets = [];
     if (tier >= 3) { // Major Sabotage / Ultimate Chaos: whole opponent team
       targets = teamTargets;
-      for (const t of targets) this.applyPrankToTarget(t, user, prankId, { counterable: false });
+      for (const t of targets) {
+        const res = this.applyPrankToTarget(t, user, prankId, { counterable: false });
+        if (res.shielded) shieldedTargets.push(t.user_id);
+      }
     } else {
       const single = (sourcePlayer && this.pickTarget(sourcePlayer)) ||
         teamTargets[Math.floor(this.rng() * teamTargets.length)];
       targets = [single];
-      this.applyPrankToTarget(single, user, prankId);
+      const res = this.applyPrankToTarget(single, user, prankId, {
+        counterable: this.config.antiAbuse.gift.counterableTier12,
+      });
+      if (res.shielded) shieldedTargets = [single.user_id];
     }
     this.emit('GIFT', 'GIFT_EFFECT', {
-      tier, prank_id: prankId, source_user_id: user.id, source_username: user.username,
+      tier, prank_id: prankId, source_user_id: user.id,
+      source_username: this.displayName(user).display,
+      shielded_target_user_ids: shieldedTargets,
       gift_label: giftLabel || `Gift tier ${tier}`,
       target_user_id: targets[0].user_id, target_username: targets[0].username,
       target_user_ids: targets.map((t) => t.user_id), target_team: opponentTeam,
-      chaos: tier === 4, duration_ms: (this.config.prankDurations[prankId] || 6) * 1000,
-      ...(tier < 3 ? this.counterWindowFields() : {}),
+      chaos: tier === 4,
+      duration_ms: this.prankDurationMs(prankId, shieldedTargets.length === targets.length),
+      ...(tier < 3 && this.config.antiAbuse.gift.counterableTier12
+        ? this.counterWindowFields() : {}),
       // NOTE: deliberately no score field (docs/11 GIFT_EFFECT).
     });
     this.emitScore(); // revenge_ready flags changed; totals unchanged by gift

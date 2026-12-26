@@ -136,6 +136,11 @@ auto-join arena. Maksimum 10 poin/ronde. Implementasi:
   terlihat dan mendorong join awal. Bila playtest menunjukkan ini terlalu
   menghukum penonton yang baru masuk LIVE, alternatifnya (skor challenge
   netral = median peserta) harus diputuskan Sean, bukan diselundupkan.
+  **Update 26 Des 2026 (TW-DEC-013):** simulasi 2000 match menunjukkan
+  hukuman 0 membuat late joiner mustahil menang (win 0,0%, H2H 20,5% vs
+  kembaran tepat waktu), jadi knob config `late_join_challenge_points=30`
+  memberi komponen netral hanya untuk yang join sesudah fase CHALLENGE;
+  yang hadir dan skor 0 tetap 0. Angka: `BALANCING-REPORT.md`.
 - Bila challenge gagal dijalankan (error sistem, bukan pemain):
   komponen ini dinetralkan untuk semua peserta — semua mendapat nilai
   yang sama (usulan 50) — dan kejadian itu dicatat. Pemain tidak boleh
@@ -380,7 +385,7 @@ difarming secara terkoordinasi (§10).
 | Self-vote | `SELF_VOTE` |
 | Vote untuk bukan peserta / nama karangan | `TARGET_NOT_PARTICIPANT` / `TARGET_NOT_FOUND` |
 | Duplicate event transport (vote terkirim dua kali) | Deduplikasi `event_id` di queue (dokumen 16) sebelum scoring |
-| Farming counter lewat prank teman sendiri | Counter hanya dihitung dari prank lawan tim / intervensi gift; prank dari tim sendiri tidak menciptakan kesempatan counter yang bernilai. **Asumsi A-15.11** |
+| Farming counter lewat prank teman sendiri | Counter hanya dihitung dari prank lawan tim; prank dari tim sendiri tidak menciptakan kesempatan counter yang bernilai. **Asumsi A-15.11, direvisi TW-DEC-013:** intervensi gift tier 1/2 juga tidak membuka counter window (simulasi: gift counterable membuat pengirim dirugikan tidak langsung, H2H 41,8%; dimatikan via config `counterable_tier_1_2=false` menjadi ~52%, korban tetap dapat hak revenge). |
 | Farming activity lewat perintah tanpa target sah | Peristiwa activity hanya dari perintah yang lolos validasi target dan fase |
 | Mengubah skor sesudah `RESULT` | Skor beku (§6); event terlambat dibuang queue TTL |
 

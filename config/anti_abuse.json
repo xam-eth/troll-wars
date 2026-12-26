@@ -1,0 +1,81 @@
+{
+  "_comment": "Anti-abuse TROLL WARS (docs/22): mitigasi lunak, semua ambang di sini. Vote burst/nama-mirip bobotnya menurun, cap vote efektif per target per jendela, shield korban beruntun, dedup gift + cooldown tier global, sensor username tampil + tanda impersonation host, rate-limit chat per pemain+global + coalescing. Batas jujur: multi-akun sabar dengan nama beda tidak bisa dicegah sempurna dari event chat saja; guard ini membuat farming burst/spam tidak worth it tanpa menghukum pemain legit.",
+  "chat": {
+    "coalesce_window_seconds": 1,
+    "global_capacity": 120,
+    "global_refill_per_second": 40,
+    "per_user_capacity": 6,
+    "per_user_refill_per_second": 1
+  },
+  "counter_opportunity": {
+    "max_per_sender_target_per_match": 4
+  },
+  "gift": {
+    "dedup_window_seconds": 180,
+    "global_tier_cooldown_seconds": {
+      "tier_3": 8,
+      "tier_4": 20
+    },
+    "counterable_tier_1_2": false
+  },
+  "join": {
+    "burst_capacity": 24,
+    "refill_per_second": 2,
+    "similar_name_active_cap": 12
+  },
+  "notice": {
+    "announcer_same_target_cooldown_seconds": 25,
+    "repeat_cooldown_seconds": 10
+  },
+  "prank_shield": {
+    "diminished_duration_factor": 0.4,
+    "max_hits_in_window": 3,
+    "shield_seconds": 8,
+    "window_seconds": 10
+  },
+  "protocol_version": "1.0",
+  "username": {
+    "blocked_words": [
+      "anjing",
+      "bangsat",
+      "kontol",
+      "memek",
+      "ngentot",
+      "jancok",
+      "asu",
+      "bajingan",
+      "tolol",
+      "goblok",
+      "idiot",
+      "fuck",
+      "shit",
+      "bitch",
+      "nigger",
+      "nigga",
+      "porn",
+      "bokep",
+      "judionline",
+      "slotgacor"
+    ],
+    "host_names": [
+      "rekonstruksi",
+      "trollwars",
+      "host",
+      "admin",
+      "moderator"
+    ],
+    "impersonation_similarity": 0.82,
+    "max_display_length": 24
+  },
+  "vote": {
+    "burst_decay_per_vote": 0.45,
+    "burst_free_votes": 5,
+    "burst_window_seconds": 5,
+    "cap_window_seconds": 10,
+    "effective_cap_per_window": 12,
+    "min_weight": 0.15,
+    "similar_name_min_cluster": 3,
+    "similar_name_weight_factor": 0.5,
+    "similar_name_window_seconds": 30
+  }
+}
