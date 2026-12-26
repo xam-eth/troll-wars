@@ -27,7 +27,13 @@ untuk uji LIVE nyata, bukan untuk simulator.
 ```powershell
 git clone https://github.com/xam-eth/troll-wars.git
 cd troll-wars
+powershell -ExecutionPolicy Bypass -File tools\decode-assets.ps1
 ```
+
+Langkah decode wajib sekali: 20 file gambar (arena, sprite) tersimpan di
+repo sebagai `assets-b64/*.b64` karena jalur push Muse menolak biner;
+script di atas mengembalikannya ke path asli (`game/assets/`,
+`prototype/assets/`). Sesudah itu folder `assets-b64` boleh dihapus.
 
 Kalau repo GitHub belum ada / belum bisa diakses, pakai backup yang
 diserahkan terpisah: `troll-wars-full-2026-12-26.zip` (ekstrak, isinya

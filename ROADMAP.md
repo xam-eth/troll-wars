@@ -21,9 +21,10 @@ klaim terukur.
   performance (gift masih placeholder `UNVERIFIED_GIFT_ID`, `enabled:false`)
 - [x] Git lokal rapi (branch `main`, `.gitignore`, commit per tahap)
 - [x] `SETUP.md` — cara jalan di PC Windows dari nol
-- [ ] Push ke GitHub ⏳ menunggu Sean membuat repo `troll-wars` di
-  github.com/xam-eth dan memilihnya lewat Select repositories
-  (integrasi Muse tidak bisa membuat repo baru, ditolak 403)
+- [x] Push ke GitHub 2026-12-26: https://github.com/xam-eth/troll-wars
+  (90 file teks + 20 gambar sebagai `assets-b64/*.b64`; connector Muse
+  menolak file biner dan workflow, jadi gambar asli hasil decode
+  `tools/decode-assets.ps1` — lihat SETUP.md langkah 2)
 
 ## Prototype design web — selesai (validasi design)
 
@@ -123,7 +124,7 @@ klaim terukur.
 
 ## Urutan berikutnya yang disarankan
 
-1. ⏳ Sean buat + pilih repo GitHub `troll-wars` → push semua history.
+1. ✅ Repo GitHub `troll-wars` dibuat Sean + terpush 2026-12-26 (gambar via assets-b64 + script decode).
 2. ⏳ Fixture TikFinity di PC Sean (Phase 0) — membuka Phase 4.
 3. Phase 2–3: gameplay Godot penuh (fase match, 12 prank, skor, voting).
 4. Audio diegetic + non-diegetic saat Sean bilang lanjut.
