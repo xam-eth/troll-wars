@@ -25,3 +25,24 @@ module.exports = {
   MAX_PLAYERS: 24,
   MAX_PER_TEAM: 12,
 };
+// --- Match engine (bridge/src/match.js) -------------------------------------
+// SINGLE SOURCE OF TRUTH for match logic = bridge MatchEngine (state machine
+// timing, registry, rivalry, scoring 30/30/25/15, voting, counter window,
+// revenge rights). Godot renders + mirrors the HUD timer from MATCH_STATE.
+// This intentionally supersedes docs/03 section 4 (Godot MatchClock) and the
+// Godot->Bridge direction of SCORE_UPDATE/RESULT in docs/11 section 6: one
+// clock in the bridge is unit-testable with node:test and cannot diverge
+// from the event pipeline. Protocol stays "1.0"; payloads only gain fields.
+Object.assign(module.exports, {
+  PHASE_DURATIONS_SECONDS: { CHALLENGE: 15, JOIN: 15, MATCH: 45, REVENGE: 30, FINAL_CHAOS: 15, RESULT: 10 },
+  SCORE_WEIGHTS: { challenge: 0.30, voting: 0.30, counter: 0.25, activity: 0.15 }, // gift = 0, always
+  CHALLENGE_MAX_POINTS: 20, // tap-race placeholder mechanic, see match.js
+  ACTIVITY_MAX_POINTS: 11, // docs/15 A-15.5 phase caps 1+4+3+2+1(vote)
+  COUNTER_WINDOW_SECONDS: 5,
+  PRANK_COOLDOWN_SECONDS: 8,
+  JOIN_COOLDOWN_SECONDS: 5,
+  GIFT_TIER_COOLDOWN_SECONDS: { 1: 5, 2: 10, 3: 20, 4: 45 },
+  GIFT_TIER_DEFAULT_PRANK: { 1: 'TOMATO_RAIN', 2: 'CLOWN_TRANSFORM', 3: 'STICKY_NET', 4: 'FOAM_EXPLOSION' },
+  LIKE_COOLDOWN_SECONDS: 60,
+  VOTE_DENOMINATOR_MIN: 3, // docs/15 A-15.3
+});

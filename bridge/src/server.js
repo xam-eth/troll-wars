@@ -39,6 +39,11 @@ class GameWebSocketServer extends EventEmitter {
     });
   }
 
+  // MatchEngine is the source of truth; keep the reconnect snapshot current.
+  setMatchState(payload) {
+    if (payload && typeof payload.state === 'string') this.matchState = { ...payload };
+  }
+
   isGodotConnected() { return Boolean(this.session && this.session.ready && this.session.ws.readyState === WebSocket.OPEN); }
 
   onConnection(ws) {
@@ -112,6 +117,11 @@ class GameWebSocketServer extends EventEmitter {
           this.matchState = { state: msg.payload.state, match_id: msg.payload.match_id || this.matchState.match_id };
           this.logger?.info('godot_match_state', { state: this.matchState.state });
         }
+        break;
+      case 'SCORE_UPDATE': case 'RESULT':
+        // Legacy Godot->Bridge reports (docs/11): accepted + logged; the
+        // bridge MatchEngine remains the scoring source of truth.
+        this.logger?.info('godot_report', { event_type: msg.event_type, match_id: msg.payload.match_id || null });
         break;
       default: this.logger?.info('godot_message', { event_type: msg.event_type });
     }

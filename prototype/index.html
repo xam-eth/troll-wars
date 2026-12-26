@@ -47,6 +47,9 @@
   #resultCard .win{font-size:5.4cqw;font-weight:900;margin:1.5cqw 0 3cqw}
   #board{text-align:left;font-size:4cqw;font-weight:700;line-height:1.65}
   #board .dot{display:inline-block;width:3cqw;height:3cqw;border-radius:50%;margin-right:2cqw;vertical-align:middle}
+  #board .comp{font-size:3cqw;font-weight:600;opacity:.88;line-height:1.35;margin:0 0 1.2cqw 5cqw}
+  #formula{font-size:3cqw;font-weight:700;opacity:.9;line-height:1.4;margin-bottom:2.5cqw}
+  .team .votes{font-size:3.4cqw;font-weight:900;opacity:.95}
   #panel{position:absolute;left:0;right:0;bottom:17cqw;z-index:9;display:flex;flex-wrap:wrap;gap:1.4cqw;justify-content:center;padding:0 3cqw}
   #panel button{border:0;border-radius:99px;padding:2cqw 3.4cqw;font-size:3.2cqw;font-weight:900;color:#fff;background:rgba(20,8,54,.88);border:2px solid rgba(255,255,255,.55);cursor:pointer}
   #panel button:active{transform:scale(.94)}
@@ -64,8 +67,8 @@
   </div>
 
   <div class="hud" id="score">
-    <div class="team red"><div class="name">🔴 RED TEAM</div><div class="pts" id="redPts">0</div></div>
-    <div class="team blue"><div class="name">BLUE TEAM 🔵</div><div class="pts" id="bluePts">0</div></div>
+    <div class="team red"><div class="name">🔴 RED TEAM</div><div class="pts"><span id="redPts">0</span> <span class="votes" id="redVotes">🗳️0</span></div></div>
+    <div class="team blue"><div class="name">BLUE TEAM 🔵</div><div class="pts"><span class="votes" id="blueVotes">🗳️0</span> <span id="bluePts">0</span></div></div>
   </div>
 
   <div class="hud" id="chaos">
@@ -75,7 +78,7 @@
   <div class="hud" id="banner"><div id="bannerInner"></div></div>
 
   <div id="result"><div id="resultCard">
-    <h2>🏆 HASIL</h2><div class="win" id="winText"></div><div id="board"></div>
+    <h2>🏆 HASIL</h2><div class="win" id="winText"></div><div id="formula"></div><div id="board"></div>
   </div></div>
 
   <div id="panel">
@@ -83,6 +86,7 @@
     <button id="btnTroll">🤡 TROLL</button>
     <button id="btnCounter">🛡️ COUNTER</button>
     <button id="btnRevenge">🔥 REVENGE</button>
+    <button id="btnVote">🗳️ VOTE</button>
     <button id="btnLike">❤️ LIKE ×100</button>
     <button class="gift" data-tier="1">🎁 T1</button>
     <button class="gift" data-tier="2">🎁 T2</button>
@@ -112,14 +116,22 @@ const charOffset=Math.floor(Math.random()*4);
 
 /* ---------- konstanta kanonis ---------- */
 const PHASES=[
-  {id:'CHALLENGE',label:'CHALLENGE',sec:15,hint:'tantangan ronde ini ditentukan!'},
+  {id:'CHALLENGE',label:'CHALLENGE',sec:15,hint:'challenge berjalan — kumpulkan poin challenge! 🎯'},
   {id:'JOIN',label:'JOIN!',sec:15,hint:'komen JOIN — avatar kamu masuk arena!'},
-  {id:'MATCH',label:'TROLL BATTLE',sec:45,hint:'komen TROLL buat jahilin lawanmu 🤡'},
+  {id:'MATCH',label:'TROLL BATTLE',sec:45,hint:'komen TROLL / VOTE nama pemain favoritmu 🗳️'},
   {id:'REVENGE',label:'REVENGE!',sec:30,hint:'yang kena troll, balas sekarang! 🔥'},
-  {id:'FINAL_CHAOS',label:'FINAL CHAOS',sec:15,hint:'kekacauan terakhir! gift = intervensi komedi 🎁'},
+  {id:'FINAL_CHAOS',label:'FINAL CHAOS',sec:15,hint:'kekacauan terakhir! gift = efek komedi saja, skor tetap 🎁'},
   {id:'RESULT',label:'RESULT',sec:10,hint:'ronde berikutnya sebentar lagi…'}
 ];
 const SPEED=3; // demo dipercepat x3, label fase tetap benar
+/* Skor kanonis (dokumen 15): tiap komponen dinormalisasi 0-100 lalu dibobot.
+   Challenge Success 30% + Viewer Voting 30% + Counter Success 25% + Gameplay Activity 15%.
+   Gift BUKAN input skor: gift hanya efek/intervensi komedi, tidak menambah skor kemenangan. */
+const WEIGHTS={challenge:.30,voting:.30,counter:.25,activity:.15};
+const CHALLENGE_MAX=10;      // poin challenge maksimum per ronde
+const VOTE_DENOM_MIN=3;      // penyebut voting minimum: max(vote tertinggi, 3)
+const ACTIVITY_MAX=11;       // poin activity maksimum (batas per fase di bawah)
+const ACTIVITY_CAPS={early:1,MATCH:4,REVENGE:3,FINAL_CHAOS:2,vote:1}; // total 11
 const PRANKS=['GIANT_HEAD','TINY_BODY','CLOWN_TRANSFORM','SLIPPERY_FLOOR','TOMATO_RAIN','FOAM_EXPLOSION',
   'STICKY_NET','WIND_BLAST','GRAVITY_FLIP','FUNNY_FACE','SILLY_DANCE','REVERSE_CONTROL'];
 const PRANK_LABEL={GIANT_HEAD:'kepala raksasa',TINY_BODY:'badan mini',CLOWN_TRANSFORM:'jadi badut',
@@ -133,7 +145,7 @@ const HAIR=['#111827','#78350f','#f5d76e','#dc2626','#7c3aed','#0ea5e9','#ec4899
 
 /* ---------- state ---------- */
 let phaseIdx=0,phaseLeft=PHASES[0].sec,players=[],particles=[],floaters=[],seq=0;
-let teamScore={red:0,blue:0},likes=0,demo=true,shake=0,round=1,nameIdx=0;
+let likes=0,demo=true,shake=0,round=1,nameIdx=0;
 const rand=a=>a[Math.floor(Math.random()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -152,17 +164,20 @@ function slotPos(team,idx){
 }
 function teamPlayers(t){return players.filter(p=>p.team===t)}
 
-function join(name){
+function join(name,challengeEligible){
   if(players.length>=12){banner('Arena penuh! antre ronde berikutnya ya 🙏');return null}
   const team=teamPlayers('red').length<=teamPlayers('blue').length?'red':'blue';
   const idx=teamPlayers(team).length;
   const s=slotPos(team,idx);
   const p={id:++seq,name:name||NAMES[nameIdx++%NAMES.length],team,idx,
     x:s.x,y:s.y,homeX:s.x,homeY:s.y,scale:s.s,h:s.h,row:s.row,score:0,
+    challengeEarned:0,challengeEligible:challengeEligible!==undefined?challengeEligible:PHASES[phaseIdx].id==='CHALLENGE',
+    votes:0,counterSuccess:0,counterOpps:0,activityPts:0,activityBy:{},
     char:team+(((idx+charOffset)%4)+1),
     skin:rand(SKIN),hair:rand(HAIR),face:'happy',faceUntil:0,
     effects:{},vx:0,vy:0,rot:0,bob:Math.random()*7,rivalId:null,lastAttackerId:null,born:Date.now()};
-  players.push(p);pairRivals();
+  addActivity(p,'early'); // join tepat waktu = activity (maks 1 dari CHALLENGE+JOIN)
+  players.push(p);pairRivals();refreshScore();
   burst(p.x,p.y-40,team==='red'?'#ff4757':'#38bdf8',16);
   return p;
 }
@@ -195,6 +210,58 @@ function beep(f=660,d=.12){
 }
 document.addEventListener('pointerdown',()=>{if(!audio){try{audio=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true});
 
+/* ---------- skor 30/30/25/15 (dokumen 15) ---------- */
+function addActivity(p,bucket){
+  const cap=ACTIVITY_CAPS[bucket]||0,used=p.activityBy[bucket]||0;
+  if(used>=cap||p.activityPts>=ACTIVITY_MAX)return;
+  p.activityBy[bucket]=used+1;p.activityPts++;
+}
+function activityBucket(){const id=PHASES[phaseIdx].id;
+  return id==='MATCH'||id==='REVENGE'||id==='FINAL_CHAOS'?id:'early'}
+function scoreComponents(p){
+  const maxVotes=players.reduce((m,o)=>Math.max(m,o.votes),0);
+  const c={
+    challenge:p.challengeEligible?clamp(100*p.challengeEarned/CHALLENGE_MAX,0,100):0,
+    voting:clamp(100*p.votes/Math.max(maxVotes,VOTE_DENOM_MIN),0,100),
+    counter:p.counterOpps>0?clamp(100*p.counterSuccess/p.counterOpps,0,100):50, // nol kesempatan = netral 50
+    activity:clamp(100*Math.min(p.activityPts,ACTIVITY_MAX)/ACTIVITY_MAX,0,100)
+  };
+  c.total=clamp(WEIGHTS.challenge*c.challenge+WEIGHTS.voting*c.voting+
+    WEIGHTS.counter*c.counter+WEIGHTS.activity*c.activity,0,100);
+  return c;
+}
+function teamTotal(team){ // skor tim = rata-rata skor total peserta tim itu
+  const ps=teamPlayers(team);
+  return ps.length?ps.reduce((a,p)=>a+scoreComponents(p).total,0)/ps.length:0;
+}
+function refreshScore(){
+  players.forEach(p=>p.score=scoreComponents(p).total);
+  $('redPts').textContent=teamTotal('red').toFixed(1);
+  $('bluePts').textContent=teamTotal('blue').toFixed(1);
+  $('redVotes').textContent='🗳️'+teamPlayers('red').reduce((a,p)=>a+p.votes,0);
+  $('blueVotes').textContent='🗳️'+teamPlayers('blue').reduce((a,p)=>a+p.votes,0);
+}
+function challengeAttempt(p){ // simulasi hasil challenge fase CHALLENGE
+  if(!p||!p.challengeEligible)return;
+  p.challengeEarned=Math.min(CHALLENGE_MAX,p.challengeEarned+Math.floor(Math.random()*3)); // +0..2
+  refreshScore();
+}
+function vote(target){ // satu suara penonton untuk satu pemain (tally tampil live + result)
+  if(!players.length)return null;
+  if(!target){ // penonton cenderung memilih yang aktif/berhasil challenge
+    const weights=players.map(p=>1+p.activityPts+p.challengeEarned);
+    let r=Math.random()*weights.reduce((a,b)=>a+b,0);
+    target=players[weights.findIndex(w=>(r-=w)<0)]||players[0];
+  }
+  target.votes++;
+  const voter=rand(players.filter(p=>p!==target)); // pemilih terdaftar, anti self-vote
+  if(voter)addActivity(voter,'vote'); // memberi vote = 1 poin activity pemilih (dokumen 15)
+  refreshScore();
+  banner('🗳️ '+(voter?voter.name:'Penonton')+' VOTE '+target.name+'! tally '+target.name+': '+target.votes+' vote');
+  burst(target.x,target.y-target.h-14,'#ffd60a',10);
+  return target;
+}
+
 /* ---------- prank ---------- */
 function applyPrank(target,prank,attacker){
   if(!target)return;
@@ -219,15 +286,15 @@ function troll(attacker,prank){
   const target=rivalOf(attacker);if(!target)return;
   prank=prank||rand(PRANKS);
   applyPrank(target,prank,attacker);
-  attacker.score+=10;teamScore[attacker.team]+=10;refreshScore();
+  target.counterOpps++;addActivity(attacker,activityBucket());refreshScore();
   banner('🤡 '+attacker.name+' men-troll '+target.name+': '+PRANK_LABEL[prank]+'!');
 }
 function counter(){
-  const victim=players.find(p=>p.lastAttackerId&&Object.keys(p.effects).length)||rand(players);
-  if(!victim)return;
+  const victim=players.find(p=>p.lastAttackerId&&Object.keys(p.effects).length);
+  if(!victim){banner('🛡️ Belum ada prank yang bisa di-counter!');return}
   const atk=byId(victim.lastAttackerId);
   victim.effects={};victim.face='laugh';victim.faceUntil=Date.now()+1600;
-  victim.score+=15;teamScore[victim.team]+=15;refreshScore();
+  victim.counterSuccess++;addActivity(victim,activityBucket());refreshScore();
   burst(victim.x,victim.y-55,'#facc15',22);beep(1174,.16);
   banner('🛡️ '+victim.name+' COUNTER! prank '+(atk?atk.name:'lawan')+' gagal!');
 }
@@ -237,7 +304,7 @@ function revenge(){
   const target=byId(victim.lastAttackerId)||rivalOf(victim);if(!target)return;
   const prank=rand(PRANKS);
   applyPrank(target,prank,victim);
-  victim.score+=20;teamScore[victim.team]+=20;refreshScore();
+  target.counterOpps++;addActivity(victim,activityBucket());refreshScore();
   banner('🔥 REVENGE! '+victim.name+' membalas '+target.name+': '+PRANK_LABEL[prank]+'!');
 }
 function addLikes(n){
@@ -250,7 +317,7 @@ function addLikes(n){
   $('chaosFill').style.width=(likes/500*100)+'%';
   $('chaosText').textContent='LIKE METER '+likes+' / 500';
 }
-function gift(tier){
+function gift(tier){ // gift = efek/intervensi komedi SAJA, tidak menyentuh komponen skor mana pun
   const sender=rand(NAMES);
   if(tier===1){const t=rand(players);applyPrank(t,rand(['FUNNY_FACE','GIANT_HEAD','SILLY_DANCE']),null);
     banner('🎁 Gift T1 dari '+sender+' → '+t.name+' kena prank kecil!')}
@@ -264,7 +331,6 @@ function gift(tier){
       vy:2.5+Math.random()*2,life:90,color:rand(['#facc15','#ec4899','#38bdf8','#a3e635']),r:3.5,g:.05});
     banner('👑 ULTIMATE CHAOS dari '+sender+'! ARENA KACAU!',3600);beep(392,.4)}
 }
-function refreshScore(){$('redPts').textContent=teamScore.red;$('bluePts').textContent=teamScore.blue}
 
 /* ---------- fase ---------- */
 function setPhase(i){
@@ -280,17 +346,26 @@ function setPhase(i){
   if(PHASES[i].id==='RESULT')showResult();
 }
 function showResult(){
-  const win=teamScore.red===teamScore.blue?'🤝 SERI!':(teamScore.red>teamScore.blue?'🔴 RED TEAM MENANG!':'🔵 BLUE TEAM MENANG!');
-  $('winText').textContent=win+'  '+teamScore.red+' — '+teamScore.blue;
-  const top=players.slice().sort((a,b)=>b.score-a.score).slice(0,5);
-  $('board').innerHTML=top.map((p,i)=>'<div>'+(i+1)+'. <span class="dot" style="background:'+
-    (p.team==='red'?'#ff4757':'#38bdf8')+'"></span>'+p.name+' — '+p.score+' poin</div>').join('');
+  refreshScore();
+  const red=teamTotal('red'),blue=teamTotal('blue');
+  const win=Math.abs(red-blue)<.05?'🤝 SERI!':(red>blue?'🔴 RED TEAM MENANG!':'🔵 BLUE TEAM MENANG!');
+  $('winText').textContent=win+'  '+red.toFixed(1)+' — '+blue.toFixed(1);
+  $('formula').textContent='Skor = Challenge 30% + Voting 30% + Counter 25% + Activity 15% · gift tidak menambah skor 🎁';
+  const top=players.slice().sort((a,b)=>scoreComponents(b).total-scoreComponents(a).total).slice(0,5);
+  $('board').innerHTML=top.map((p,i)=>{
+    const c=scoreComponents(p);
+    return '<div>'+(i+1)+'. <span class="dot" style="background:'+
+      (p.team==='red'?'#ff4757':'#38bdf8')+'"></span>'+p.name+' — '+c.total.toFixed(1)+
+      ' poin · 🗳️ '+p.votes+' vote</div>'+
+      '<div class="comp">Challenge '+Math.round(c.challenge)+'×30% · Voting '+Math.round(c.voting)+
+      '×30% · Counter '+Math.round(c.counter)+'×25% · Activity '+Math.round(c.activity)+'×15%</div>';
+  }).join('');
 }
 function nextRound(){
-  round++;players=[];teamScore={red:0,blue:0};likes=0;addLikes(0);refreshScore();
-  seed(4);
+  round++;players=[];likes=0;addLikes(0);
+  seed(4,true);refreshScore(); // peserta awal ronde ikut fase CHALLENGE
 }
-function seed(n){for(let i=0;i<n;i++)join()}
+function seed(n,challengeEligible){for(let i=0;i<n;i++)join(undefined,challengeEligible)}
 
 /* ---------- demo otomatis ---------- */
 let demoTick=0;
@@ -298,11 +373,15 @@ function demoStep(){
   if(!demo)return;
   demoTick++;
   const phase=PHASES[phaseIdx].id;
+  if(phase==='CHALLENGE'){challengeAttempt(rand(players));challengeAttempt(rand(players))}
   if(phase==='JOIN'&&players.length<12&&demoTick%2===0){const p=join();if(p)banner('👋 '+p.name+' JOIN tim '+p.team.toUpperCase()+'!')}
   if(phase==='MATCH'&&demoTick%3===0)troll();
   if(phase==='MATCH'&&demoTick%11===0)counter();
+  if(phase==='MATCH'&&demoTick%3===1)vote(); // jendela vote: MATCH s.d. FINAL_CHAOS
   if(phase==='REVENGE'&&demoTick%3===0)revenge();
+  if(phase==='REVENGE'&&demoTick%2===0)vote();
   if(phase==='FINAL_CHAOS'&&demoTick%5===0)gift(1+Math.floor(Math.random()*4));
+  if(phase==='FINAL_CHAOS'&&demoTick%3===0)vote();
   if(demoTick%4===0)addLikes(40+Math.floor(Math.random()*60));
 }
 
@@ -478,7 +557,7 @@ function drawPlayer(p,now){
 function drawLabel(p){
   const x=p._labelX??p.x,y=p._labelY??p.y;
   ctx.font='800 15px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
-  const label=p.name+' · '+p.score;
+  const label=p.name+' · '+p.score.toFixed(1);
   const wdt=ctx.measureText(label).width+18;
   ctx.fillStyle=p.team==='red'?'rgba(127,29,29,.95)':'rgba(23,37,84,.95)';
   ctx.beginPath();ctx.roundRect(x-wdt/2,y+12,wdt,23,11);ctx.fill();
@@ -552,6 +631,7 @@ $('btnJoin').onclick=()=>{const p=join();if(p)banner('👋 '+p.name+' JOIN tim '
 $('btnTroll').onclick=()=>troll();
 $('btnCounter').onclick=()=>counter();
 $('btnRevenge').onclick=()=>revenge();
+$('btnVote').onclick=()=>vote();
 $('btnLike').onclick=()=>addLikes(100);
 document.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>gift(+b.dataset.tier));
 $('btnDemo').onclick=e=>{demo=!demo;e.target.textContent=demo?'▶️ DEMO: ON':'⏸️ DEMO: OFF'};

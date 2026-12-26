@@ -11,8 +11,9 @@ const { BRIDGE_HOST, BRIDGE_PORT, TIKFINITY_URL } = require('./constants');
 
 function createBridge({
   host = BRIDGE_HOST, port = BRIDGE_PORT, logger = createLogger({}),
-  heartbeatMs = 10000, simulate = false, simulateDelayMs = 700,
+  heartbeatMs = 10000, simulate = false, simulateDelayMs = null,
   tikfinity = true, tikfinityUrl = TIKFINITY_URL,
+  speed = 1, simSpeed = null, autostart = true,
 } = {}) {
   const queue = new EventQueue({});
   let tikfinityStatus = tikfinity ? 'connecting' : 'disconnected';
@@ -20,7 +21,7 @@ function createBridge({
     host, port, logger: logger.child('server'), queue, heartbeatMs,
     getTikFinityStatus: () => tikfinityStatus,
   });
-  const pipeline = new Pipeline({ server, logger: logger.child('pipeline') });
+  const pipeline = new Pipeline({ server, logger: logger.child('pipeline'), speed });
 
   let connector = null;
   if (tikfinity) {
@@ -49,15 +50,18 @@ function createBridge({
 
   let cancelSimulator = null;
   let simulatorRan = false;
-  if (simulate) {
-    server.on('godotConnected', () => {
-      if (simulatorRan) return;
-      simulatorRan = true;
-      cancelSimulator = runSimulator(pipeline, {
-        delayMs: simulateDelayMs, logger: logger.child('simulator'),
-      });
+  // Match cycle starts when Godot first connects, so simulator offsets and
+  // engine phases share the same t0. Engine keeps cycling across reconnects.
+  server.on('godotConnected', () => {
+    if (autostart) pipeline.startMatch();
+    if (!simulate || simulatorRan) return;
+    simulatorRan = true;
+    cancelSimulator = runSimulator(pipeline, {
+      speed: simSpeed || speed,
+      delayMs: simulateDelayMs || undefined,
+      logger: logger.child('simulator'),
     });
-  }
+  });
 
   return {
     queue, server, pipeline, connector,
@@ -72,6 +76,7 @@ function createBridge({
     },
     async close() {
       if (cancelSimulator) cancelSimulator();
+      pipeline.stop();
       if (connector) connector.disconnect();
       await server.close();
     },

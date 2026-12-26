@@ -86,11 +86,12 @@ test('game message before HELLO -> ERROR HANDSHAKE_REQUIRED', async () => {
   await new Promise((r) => setTimeout(r, 50));
 });
 
-test('simulator: JOINs, TROLL, gifts tier 1-4, LIKE_METER + COMMUNITY_CHAOS reach the client', async () => {
-  // Fresh bridge so the simulator has not run yet.
+test('simulator: full match (14 joins, 12 pranks, counter/revenge/vote, gifts 1-4, chaos, RESULT)', async () => {
+  // Fresh bridge so the simulator has not run yet. TW_SPEED-style fast match:
+  // 130 match-seconds at speed 40 = 3.25s real.
   const simBridge = createBridge({
     port: 0, logger: silent, heartbeatMs: 0,
-    simulate: true, simulateDelayMs: 5, tikfinity: false,
+    simulate: true, speed: 40, simSpeed: 40, tikfinity: false,
   });
   const simPort = await simBridge.start();
   try {
@@ -98,37 +99,41 @@ test('simulator: JOINs, TROLL, gifts tier 1-4, LIKE_METER + COMMUNITY_CHAOS reac
     const received = [];
     ws.on('message', (d) => received.push(JSON.parse(d.toString('utf8'))));
     await new Promise((res, rej) => { ws.once('open', res); ws.once('error', rej); });
-    ws.send(JSON.stringify(makeMessage('HELLO', { client: 'godot', client_version: '0.1.0' })));
-    const deadline = Date.now() + 8000;
+    ws.send(JSON.stringify(makeMessage('HELLO', { client: 'godot', client_version: '0.2.0' })));
+    const deadline = Date.now() + 12000;
     const has = (fn) => received.some(fn);
     while (Date.now() < deadline) {
-      const joins = received.filter((m) => m.event_type === 'PLAYER_JOIN');
-      const gifts = received.filter((m) => m.event_type === 'GIFT_EFFECT');
-      if (joins.length >= 6 && gifts.length >= 4 &&
-          has((m) => m.event_type === 'PRANK_TRIGGER') &&
-          has((m) => m.event_type === 'COUNTER_TRIGGER') &&
-          has((m) => m.event_type === 'REVENGE_TRIGGER') &&
-          has((m) => m.event_type === 'VOTE_CAST') &&
-          has((m) => m.event_type === 'COMMUNITY_CHAOS') &&
-          has((m) => m.event_type === 'LIKE_METER')) break;
+      if (has((m) => m.event_type === 'RESULT')) break;
       await new Promise((r) => setTimeout(r, 25));
     }
     const joins = received.filter((m) => m.event_type === 'PLAYER_JOIN');
-    assert.equal(joins.length, 6);
-    assert.ok(joins.some((m) => m.payload.team === 'RED'));
-    assert.ok(joins.some((m) => m.payload.team === 'BLUE'));
+    assert.equal(joins.length, 14);
+    assert.equal(joins.filter((m) => m.payload.team === 'RED').length, 7);
+    assert.equal(joins.filter((m) => m.payload.team === 'BLUE').length, 7);
+    const states = received.filter((m) => m.event_type === 'MATCH_STATE')
+      .map((m) => m.payload.state);
+    assert.deepEqual(states.slice(0, 7),
+      ['IDLE', 'CHALLENGE', 'JOIN', 'MATCH', 'REVENGE', 'FINAL_CHAOS', 'RESULT']);
+    const pranks = new Set(received.filter((m) => m.event_type === 'PRANK_TRIGGER')
+      .map((m) => m.payload.prank_id));
+    assert.equal(pranks.size, 12, `expected all 12 pranks, got ${[...pranks]}`);
     const tiers = received.filter((m) => m.event_type === 'GIFT_EFFECT')
       .map((m) => m.payload.tier).sort();
     assert.deepEqual(tiers, [1, 2, 3, 4]);
     for (const gift of received.filter((m) => m.event_type === 'GIFT_EFFECT')) {
       assert.equal('score' in gift.payload, false, 'gift must never carry score');
     }
-    assert.ok(has((m) => m.event_type === 'PRANK_TRIGGER'));
-    assert.ok(has((m) => m.event_type === 'COUNTER_TRIGGER'));
-    assert.ok(has((m) => m.event_type === 'REVENGE_TRIGGER'));
-    assert.ok(has((m) => m.event_type === 'VOTE_CAST'));
+    assert.ok(received.filter((m) => m.event_type === 'COUNTER_TRIGGER').length >= 3);
+    assert.ok(received.filter((m) => m.event_type === 'REVENGE_TRIGGER').length >= 3);
+    assert.ok(received.filter((m) => m.event_type === 'VOTE_CAST').length >= 8);
     assert.ok(has((m) => m.event_type === 'LIKE_METER' && m.payload.target === 500));
     assert.ok(has((m) => m.event_type === 'COMMUNITY_CHAOS'));
+    assert.ok(has((m) => m.event_type === 'SCORE_UPDATE' && m.payload.entries.length === 14));
+    const result = received.find((m) => m.event_type === 'RESULT');
+    assert.ok(result, 'RESULT must arrive');
+    assert.ok(result.payload.winner_username);
+    assert.ok(['RED', 'BLUE'].includes(result.payload.winning_team));
+    assert.equal(result.payload.entries.length, 14);
     // Every message carries the 1.0 envelope with a unique event_id.
     const ids = new Set(received.map((m) => m.event_id));
     assert.equal(ids.size, received.length);

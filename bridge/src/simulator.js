@@ -1,67 +1,136 @@
 'use strict';
-// Simulator: scripted normalized events so Godot can be exercised without
-// TikFinity. These are OUR invented test viewers, clearly labeled sim_*;
-// they are not TikFinity payloads and prove nothing about its schema.
+// Simulator: one full realistic match scripted in MATCH SECONDS so it stays
+// in sync with the MatchEngine phases (CHALLENGE 0-15, JOIN 15-30,
+// MATCH/TROLL_BATTLE 30-75, REVENGE 75-105, FINAL_CHAOS 105-120,
+// RESULT 120-130) at any speed. Set TW_SIM_SPEED (or TW_SPEED) to the same
+// value as the bridge TW_SPEED; TW_SIM_SPEED=20 plays the match in ~6.5s.
+// These are OUR invented test viewers (sim_*), not TikFinity payloads.
+const { PRANKS } = require('./constants');
 
 function simUser(n, name) { return { id: `sim_user_${n}`, username: name }; }
 
-function buildSimulatedEvents() {
-  const players = [
-    simUser(1, 'BestiMerah'), simUser(2, 'RivalBiru'), simUser(3, 'KakTroll'),
-    simUser(4, 'PenontonSetia'), simUser(5, 'SultanGift'), simUser(6, 'TimHore'),
-  ];
-  const events = [];
-  const push = (type, user, data) => events.push({
-    source: 'simulator', type, received_at: new Date().toISOString(), user, data,
+// 14 players, 7 RED vs 7 BLUE. Join order fixes slots + rivalry pairs:
+// RED  BestiMerah KakTroll SultanGift MieAyam BolaKaret RatuChaos TukangLike
+// BLUE RivalBiru PenontonSetia TimHore KopiPahit RajaPrank AnakSenja KaptenBusa
+const NAMES = [
+  'BestiMerah', 'RivalBiru', 'KakTroll', 'PenontonSetia', 'SultanGift', 'TimHore',
+  'MieAyam', 'KopiPahit', 'BolaKaret', 'RajaPrank', 'RatuChaos', 'AnakSenja',
+  'TukangLike', 'KaptenBusa',
+];
+const PLAYERS = NAMES.map((name, i) => simUser(i + 1, name));
+const VIEWERS = {
+  vina: simUser(101, 'VinaVote'), dodi: simUser(102, 'DodiVote'),
+  sari: simUser(103, 'SariVote'), sultan: simUser(104, 'SultanBeneran'),
+};
+
+// Returns [{ at: matchSeconds, event: normalizedEvent }] sorted by time.
+function buildSimulatedScript() {
+  const script = [];
+  const chat = (at, user, text) => script.push({
+    at, event: { source: 'simulator', type: 'chat', received_at: new Date().toISOString(), user, data: { text } },
   });
-  // JOINs with explicit teams so both sides fill.
-  push('chat', players[0], { text: 'RED' });
-  push('chat', players[1], { text: 'BLUE' });
-  push('chat', players[2], { text: '!join' });
-  push('chat', players[3], { text: 'JOIN' });
-  push('chat', players[4], { text: 'BLUE' });
-  push('chat', players[5], { text: 'RED' });
-  // Battle commands.
-  push('chat', players[0], { text: 'TROLL' });
-  push('chat', players[1], { text: 'COUNTER' });
-  push('chat', players[2], { text: 'TROLL' });
-  // Gifts tier 1-4 (simulated tier, bypasses unverified gift mapping).
-  for (let tier = 1; tier <= 4; tier += 1) {
-    push('gift', players[4], {
-      gift_key: `SIMULATED_TIER_${tier}`, gift_label: `Simulated tier ${tier} gift`,
-      simulated_tier: tier, count: 1,
-    });
+  const gift = (at, user, tier, prank) => script.push({
+    at,
+    event: {
+      source: 'simulator', type: 'gift', received_at: new Date().toISOString(), user,
+      data: {
+        gift_key: `SIMULATED_TIER_${tier}`, gift_label: `Simulated tier ${tier} gift`,
+        simulated_tier: tier, simulated_prank: prank, count: 1,
+      },
+    },
+  });
+  const like = (at, user, count) => script.push({
+    at, event: { source: 'simulator', type: 'like', received_at: new Date().toISOString(), user, data: { count } },
+  });
+  const p = (n) => PLAYERS[n - 1];
+
+  // CHALLENGE (0-15): first 6 join early, then tap race (TROLL = +1 point).
+  for (let n = 1; n <= 6; n += 1) chat(n, p(n), n % 2 === 1 ? 'RED' : 'BLUE');
+  const taps = [[1, 6], [2, 5], [3, 4], [4, 3], [5, 2], [6, 1]];
+  for (const [n, count] of taps) {
+    for (let i = 0; i < count; i += 1) chat(6.5 + i * 0.9 + (n % 2) * 0.4, p(n), 'TROLL');
   }
-  // Likes: partial meter, then enough to trigger Community Chaos (500).
-  push('like', players[3], { count: 120 });
-  push('like', players[5], { count: 400 });
-  push('chat', players[1], { text: 'REVENGE' });
-  push('chat', players[3], { text: `VOTE ${players[0].username}` });
-  return events;
+
+  // JOIN (15-30): 8 more players (14 total, 7v7), first votes.
+  for (let n = 7; n <= 14; n += 1) chat(9 + n, p(n), n % 2 === 1 ? 'RED' : 'BLUE');
+  chat(25, VIEWERS.vina, 'VOTE BestiMerah');
+  chat(26, p(7), 'VOTE BestiMerah');
+  chat(27, p(8), 'VOTE RivalBiru');
+
+  // MATCH (30-75): all 12 pranks back to back, distinct senders (cooldown 8s),
+  // each aimed at the sender's personal rival by the engine.
+  for (let i = 0; i < 12; i += 1) chat(32 + i * 3, p(i + 1), `TROLL ${PRANKS[i]}`);
+  // Counters inside the 5s window: p1 after troll#2, p6 after #5, p10 after #9.
+  chat(36, p(1), 'COUNTER');
+  chat(45, p(6), 'COUNTER');
+  chat(57, p(10), 'COUNTER');
+  chat(70, p(14), 'COUNTER'); // no open window: honest failed counter
+  // Votes + likes building up.
+  chat(40, p(9), 'VOTE BestiMerah');
+  chat(43, p(10), 'VOTE RivalBiru');
+  chat(48, VIEWERS.dodi, 'VOTE BestiMerah');
+  chat(52, p(11), 'VOTE KakTroll');
+  chat(58, p(12), 'VOTE BestiMerah');
+  chat(62, VIEWERS.sari, 'VOTE TimHore');
+  like(50, p(4), 120);
+  like(60, p(6), 130);
+  // Gift tier 1 (player -> rival) and tier 2 (spectator sultan).
+  gift(68, p(5), 1, 'TOMATO_RAIN');
+  gift(71, VIEWERS.sultan, 2, 'CLOWN_TRANSFORM');
+
+  // REVENGE (75-105): three pranked players cash their revenge right,
+  // last pair finally trades blows, gift tier 3 hits the whole BLUE team.
+  chat(78, p(2), 'REVENGE GIANT_HEAD');
+  chat(84, p(6), 'REVENGE STICKY_NET');
+  chat(90, p(10), 'REVENGE WIND_BLAST');
+  chat(94, p(13), 'TROLL GIANT_HEAD');
+  chat(95, p(14), 'COUNTER');
+  gift(98, p(7), 3, 'STICKY_NET');
+  chat(100, p(13), 'VOTE BestiMerah');
+  chat(102, p(14), 'VOTE RivalBiru');
+  chat(103, VIEWERS.dodi, 'VOTE KakTroll'); // revote replaces previous
+
+  // FINAL_CHAOS (105-120): gift tier 4 ultimate chaos, likes cross 500 ->
+  // Community Chaos, closing troll + final votes before scores freeze.
+  gift(108, VIEWERS.sultan, 4, 'FOAM_EXPLOSION');
+  like(109, p(13), 150);
+  like(111, VIEWERS.vina, 150); // 250 + 300 = 550 >= 500 -> chaos, meter resets
+  chat(113, p(14), 'TROLL SILLY_DANCE');
+  chat(114, p(5), 'VOTE BestiMerah');
+  chat(115, p(6), 'VOTE RivalBiru');
+
+  return script.sort((a, b) => a.at - b.at);
 }
 
-// Plays the script through the pipeline with a delay between events.
+function buildSimulatedEvents() {
+  return buildSimulatedScript().map((step) => step.event);
+}
+
+// Plays the script through the pipeline. speed = match-seconds per real
+// second (TW_SIM_SPEED). Legacy delayMs maps to speed=1000/delayMs.
 // Returns a cancel function.
-function runSimulator(pipeline, { delayMs = 700, logger, onDone } = {}) {
-  const events = buildSimulatedEvents();
-  let index = 0;
-  let timer = null;
+function runSimulator(pipeline, { speed, delayMs, logger, onDone } = {}) {
+  const effectiveSpeed = speed > 0 ? speed : (delayMs > 0 ? 1000 / delayMs : 1);
+  const script = buildSimulatedScript();
+  const timers = [];
   let cancelled = false;
-  logger?.info('simulator_started', { events: events.length, delay_ms: delayMs });
-  const step = () => {
-    if (cancelled) return;
-    if (index >= events.length) {
-      logger?.info('simulator_finished', { events: events.length });
-      if (onDone) onDone();
-      return;
-    }
-    pipeline.handleNormalized(events[index]);
-    index += 1;
-    timer = setTimeout(step, delayMs);
+  logger?.info('simulator_started', { events: script.length, speed: effectiveSpeed });
+  for (const step of script) {
+    const timer = setTimeout(() => {
+      if (!cancelled) pipeline.handleNormalized(step.event);
+    }, (step.at * 1000) / effectiveSpeed);
     timer.unref?.();
-  };
-  step();
-  return () => { cancelled = true; if (timer) clearTimeout(timer); };
+    timers.push(timer);
+  }
+  const lastAt = script.length ? script[script.length - 1].at : 0;
+  const doneTimer = setTimeout(() => {
+    if (cancelled) return;
+    logger?.info('simulator_finished', { events: script.length });
+    if (onDone) onDone();
+  }, ((lastAt + 1) * 1000) / effectiveSpeed);
+  doneTimer.unref?.();
+  timers.push(doneTimer);
+  return () => { cancelled = true; timers.forEach(clearTimeout); };
 }
 
-module.exports = { buildSimulatedEvents, runSimulator };
+module.exports = { buildSimulatedEvents, buildSimulatedScript, runSimulator };

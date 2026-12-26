@@ -3,7 +3,9 @@
 //   node src/index.js                      bridge + TikFinity client (UNVERIFIED)
 //   node src/index.js --simulate           also play simulator events when Godot connects
 //   node src/index.js --simulate --no-tikfinity
-// Env: TW_BRIDGE_HOST, TW_BRIDGE_PORT, TW_TIKFINITY_URL, TW_LOG_LEVEL (docs/09 4).
+// Env: TW_BRIDGE_HOST, TW_BRIDGE_PORT, TW_TIKFINITY_URL, TW_LOG_LEVEL (docs/09 4),
+// TW_SPEED (match speed multiplier, smoke tests), TW_SIM_SPEED (simulator,
+// defaults to TW_SPEED; keep both equal so script and phases stay in sync).
 const { createBridge } = require('./bridge');
 const { createLogger } = require('./logger');
 
@@ -16,6 +18,12 @@ async function main() {
     console.error(JSON.stringify({ level: 'error', message: 'invalid TW_BRIDGE_PORT', value: process.env.TW_BRIDGE_PORT }));
     process.exit(1);
   }
+  const parseSpeed = (name) => {
+    const value = Number(process.env[name] || 0);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  const speed = parseSpeed('TW_SPEED') || 1;
+  const simSpeed = parseSpeed('TW_SIM_SPEED');
   const logger = createLogger({ level: process.env.TW_LOG_LEVEL || 'info' });
   const bridge = createBridge({
     host: process.env.TW_BRIDGE_HOST || '127.0.0.1',
@@ -24,10 +32,11 @@ async function main() {
     simulate,
     tikfinity,
     tikfinityUrl: process.env.TW_TIKFINITY_URL || undefined,
+    speed, simSpeed,
   });
   await bridge.start();
   logger.info('bridge_ready', {
-    node: process.version, simulate, tikfinity,
+    node: process.version, simulate, tikfinity, speed, sim_speed: simSpeed || speed,
     hint: simulate ? 'start Godot now; simulator plays on connect' : 'waiting for Godot HELLO',
   });
   const shutdown = async (signal) => {

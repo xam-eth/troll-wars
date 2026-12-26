@@ -24,9 +24,27 @@ npm test           # node:test di ../tests/
 npm run simulate   # TANPA TikFinity: event contoh dimainkan saat Godot connect
 ```
 
-Mode simulator mengirim 6 pemain JOIN (RED/BLUE), TROLL, COUNTER, gift
-simulasi tier 1–4, LIKE sampai Community Chaos, REVENGE, dan VOTE — cukup
-untuk melihat Godot skeleton hidup tanpa TikTok LIVE.
+**Sumber kebenaran tunggal logika match ada di bridge** (`src/match.js`
+MatchEngine): state machine fase 15/15/45/30/15/10 (total 130 dtk, siklus
+otomatis mulai saat Godot connect, reset sendiri antar-ronde), registry
+maks 24 aktif (12/tim) + antrean, personal rivalry pairing, skor
+Challenge 30 / Voting 30 / Counter 25 / Activity 15 (gift TIDAK menambah
+skor, juga bukan activity), voting 1 suara/viewer (revote mengganti,
+self-vote ditolak), counter window 5 dtk, revenge 1x/fase REVENGE,
+cooldown kanonis, gift tier 1–4 (T1–2 satu target, T3–4 tim lawan),
+like meter 500 → Community Chaos. Godot me-render dari event protokol 1.0;
+payload hanya bertambah field (mis. `MATCH_STATE` membawa snapshot roster/
+rivalry/`seconds_left`, `SCORE_UPDATE`/`RESULT` kini juga Bridge→Godot).
+Challenge saat ini placeholder tap race: TROLL di fase CHALLENGE = +1 poin
+challenge (maks 20), belum desain final.
+
+Mode simulator memainkan SATU MATCH PENUH terjadwal dalam detik-match
+(sinkron fase di speed berapa pun): 6 join awal + tap race, 8 join lagi
+(14 pemain 7v7), 12 prank beruntun ke rival masing-masing, counter
+berhasil + gagal, vote + revote, gift tier 1–4, revenge 3x, like sampai
+Community Chaos, RESULT, lalu ronde 2. Perintah chat juga menerima prank
+eksplisit opsional: `TROLL GIANT_HEAD` (TROLL polos tetap jalan, prank
+bergiliran).
 
 Mode normal (TikFinity Desktop harus jalan di PC yang sama):
 
@@ -38,8 +56,15 @@ Lalu buka project `../game/` di Godot 4.4 dan tekan Play. Godot connect,
 kirim HELLO, bridge membalas WELCOME + snapshot MATCH_STATE.
 
 Flag/env: `--simulate`, `--no-tikfinity`, `TW_BRIDGE_HOST`,
-`TW_BRIDGE_PORT` (default 8765), `TW_TIKFINITY_URL`, `TW_LOG_LEVEL`.
+`TW_BRIDGE_PORT` (default 8765), `TW_TIKFINITY_URL`, `TW_LOG_LEVEL`,
+`TW_SPEED` (pengali kecepatan match; 20 = match 6,5 dtk buat smoke test),
+`TW_SIM_SPEED` (kecepatan simulator, default ikut `TW_SPEED`; samakan
+keduanya agar script dan fase tetap sinkron).
 Log terstruktur satu baris JSON per catatan.
+
+Smoke end-to-end: `TW_SPEED=20 TW_SIM_SPEED=20 npm run simulate`, lalu
+`TW_SPEED=20 Godot --headless --path ../game -- --tw-smoke` →
+`SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1`.
 
 ## Struktur
 
@@ -48,10 +73,11 @@ src/index.js       CLI
 src/bridge.js      perakitan queue+server+pipeline+tikfinity
 src/server.js      server WebSocket Godot: HELLO/WELCOME, PING/PONG, 1 sesi
 src/queue.js       antrean prioritas maks 500, TTL 30 dtk, dedup event_id
-src/pipeline.js    perintah chat/gift/like -> pesan protokol docs/11
+src/match.js       MatchEngine: SUMBER KEBENARAN state/skor/voting/counter/revenge
+src/pipeline.js    parse perintah chat/gift/like -> aksi MatchEngine
 src/normalizer.js  TikFinity -> event ternormalisasi (UNVERIFIED, defensif)
 src/tikfinity.js   klien TikFinity, reconnect exponential backoff
-src/simulator.js   event contoh tanpa TikFinity
+src/simulator.js   script satu match penuh (detik-match) tanpa TikFinity
 src/protocol.js    envelope protocol_version 1.0 + validasi
 src/constants.js   nilai kanonis (docs/CANONICAL-CONSTANTS.md)
 src/logger.js      log JSON terstruktur

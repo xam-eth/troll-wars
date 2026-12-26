@@ -35,8 +35,13 @@ klaim terukur.
 - [x] Live di https://troll-wars-xam10.vercel.app/ + QA visual (safe area,
   banner, like meter, anti-tumpuk avatar)
 - [ ] Verdict visual final Sean atas sprite avatar ⏳
-- [ ] Skor prototype diganti formula 30/30/25/15 + voting (sekarang skor
-  sederhana; formula penuh dikerjakan di Godot Phase 3)
+- [ ] Tema karakter mirip Avengers ⏳⚠️ — Sean minta karakter dibuat mirip
+  Avengers (26 Des 2026). Karakter/sprite turunan Marvel untuk game
+  monetisasi gift berisiko klaim hak cipta/takedown; set orisinal tetap
+  default sampai ada keputusan sadar risiko dari Sean. Sheet turunan yang
+  sempat digenerate TIDAK dipasang/dipublish.
+- [x] Skor prototype formula 30/30/25/15 + voting (tombol VOTE + demo vote,
+  gift tanpa skor) — live 26 Des 2026 malam
 
 ## Phase 0 — Environment Validation (±40%)
 
@@ -60,30 +65,31 @@ klaim terukur.
 - [x] Client TikFinity defensif + reconnect backoff (parser ⚠️ UNVERIFIED)
 - [x] Skeleton Godot 4.4 portrait 1080x1920 tersambung ke bridge,
   state BOOT/CONNECTING/IDLE/RECONNECTING/ERROR
-- [x] Test `node:test` 12/12 hijau + Godot headless end-to-end SMOKE_OK
+- [x] Test `node:test` 25/25 hijau (termasuk skor/voting/match flow) +
+  Godot headless end-to-end satu match penuh SMOKE_OK (TW_SPEED=20)
 - [ ] Config loader penuh dari `config/*.json` di bridge + game
 - [ ] Logging sesi lengkap sesuai `docs/21_LOGGING_AND_ANALYTICS.md`
 
-## Phase 2 — Core Game (±30%)
+## Phase 2 — Core Game (±95%)
 
 - [x] Arena portrait + avatar sprite + label username muncul saat PLAYER_JOIN
 - [x] Banner event + like meter tampil di Godot
-- [ ] Registry pemain penuh (maks 24 aktif, 12/tim, antrean, keluar/masuk)
-- [ ] Pembagian tim RED/BLUE + pasangan rivalry otomatis
-- [ ] Fase match otomatis lengkap di Godot: CHALLENGE 15 → JOIN 15 →
+- [x] Registry pemain penuh (maks 24 aktif, 12/tim, antrean, keluar/masuk)
+- [x] Pembagian tim RED/BLUE + pasangan rivalry otomatis
+- [x] Fase match otomatis lengkap di Godot: CHALLENGE 15 → JOIN 15 →
   TROLL_BATTLE 45 → REVENGE 30 → FINAL_CHAOS 15 → RESULT 10 → reset
-- [ ] State machine penuh (CHALLENGE/JOIN/MATCH/REVENGE/FINAL_CHAOS/RESULT)
+- [x] State machine penuh (CHALLENGE/JOIN/MATCH/REVENGE/FINAL_CHAOS/RESULT)
 
-## Phase 3 — Gameplay (0% di Godot; terbukti rasa di prototype web)
+## Phase 3 — Gameplay (±85% di Godot+bridge; balancing butuh LIVE)
 
-- [ ] 12 prank terimplementasi di Godot (GIANT_HEAD, TINY_BODY,
+- [x] 12 prank terimplementasi di Godot (GIANT_HEAD, TINY_BODY,
   CLOWN_TRANSFORM, SLIPPERY_FLOOR, TOMATO_RAIN, FOAM_EXPLOSION, STICKY_NET,
   WIND_BLAST, GRAVITY_FLIP, FUNNY_FACE, SILLY_DANCE, REVERSE_CONTROL)
-- [ ] Counter + revenge dengan cooldown kanonis
-- [ ] Voting penonton (`VOTE <username>`)
-- [ ] Skor 30/30/25/15 (Challenge/Voting/Counter/Activity), gift tanpa
+- [x] Counter + revenge dengan cooldown kanonis
+- [x] Voting penonton (`VOTE <username>`)
+- [x] Skor 30/30/25/15 (Challenge/Voting/Counter/Activity), gift tanpa
   skor kemenangan
-- [ ] Leaderboard + result screen + reset otomatis antar-match
+- [x] Leaderboard + result screen + reset otomatis antar-match
 - [ ] Balancing gift economy (tier 1–4, cooldown 5/10/20/45 dtk) — butuh
   data LIVE nyata, bukan tebakan
 
@@ -126,6 +132,10 @@ klaim terukur.
 
 1. ✅ Repo GitHub `troll-wars` dibuat Sean + terpush 2026-12-26 (gambar via assets-b64 + script decode).
 2. ⏳ Fixture TikFinity di PC Sean (Phase 0) — membuka Phase 4.
-3. Phase 2–3: gameplay Godot penuh (fase match, 12 prank, skor, voting).
+3. ✅ Phase 2–3: gameplay penuh (fase match, 12 prank, skor 30/30/25/15,
+   voting, counter, revenge, gift tier, leaderboard/result, reset) —
+   sumber kebenaran bridge MatchEngine, Godot renderer. Sisa: verdict
+   visual Sean, challenge mechanic final (sekarang tap race placeholder),
+   balancing dari data LIVE.
 4. Audio diegetic + non-diegetic saat Sean bilang lanjut.
 5. Phase 6–7: uji Windows/OBS, LIVE test, balancing dari data nyata.
