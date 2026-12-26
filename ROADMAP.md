@@ -3,10 +3,17 @@
 Checklist yang sudah dan belum dikerjakan, mengikuti fase
 `docs/27_IMPLEMENTATION_ROADMAP.md` dan keadaan nyata repo.
 
-**Update terakhir: 26 Desember 2026.**
+**Update terakhir: 27 Desember 2026.**
 Penanda: ⏳ = menunggu Sean · ⚠️ = belum terverifikasi, jangan dianggap beres.
 Persentase per fase adalah perkiraan kasar dari checklist fase itu, bukan
 klaim terukur.
+
+## Keputusan visual Sean — 27 Des 2026
+
+- [x] Garis rivalry visual DIHILANGKAN dari prototype + Godot atas
+  keputusan Sean sesudah melihat live (27 Des 2026). Sistem personal
+  rivalry di bridge tidak berubah: pairing, prank, counter, revenge
+  tetap jalan, hanya garis penghubungnya yang tidak digambar.
 
 ## Fondasi & riset — selesai
 

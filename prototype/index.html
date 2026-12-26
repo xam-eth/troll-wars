@@ -16,7 +16,7 @@
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .hud{position:absolute;left:0;right:0;z-index:5;pointer-events:none}
   #top{top:0;padding:2.6cqw 3.5cqw 4cqw;background:linear-gradient(180deg,rgba(8,2,28,.82),rgba(8,2,28,.55) 70%,transparent);display:flex;align-items:flex-start;justify-content:space-between;gap:2cqw}
-  #title{font-size:7.2cqw;font-weight:900;letter-spacing:.5px;color:#fff;line-height:.95;
+  #title{font-size:5.6cqw;font-weight:900;letter-spacing:.5px;color:#fff;line-height:.95;
     text-shadow:0 3px 0 #7c3aed,0 6px 14px rgba(0,0,0,.65)}
   #title .r{color:#ff4757}#title .b{color:#38bdf8}
   #phaseBox{text-align:right;flex:none}
@@ -38,9 +38,10 @@
     opacity:0;transform:translateY(-6px);transition:all .25s}
   #bannerInner.show{opacity:1;transform:none}
   #footer{bottom:0;padding:0 3.5cqw 3cqw;text-align:center}
-  #cta{display:inline-block;background:#e11d48;color:#fff;font-weight:900;font-size:4.6cqw;
-    padding:2.2cqw 5cqw;border-radius:99px;box-shadow:0 5px 16px rgba(0,0,0,.5);white-space:nowrap}
-  #hint{margin-top:1.4cqw;color:#fff;font-size:3cqw;font-weight:700;text-shadow:0 2px 5px #000}
+  #cta{display:inline-block;background:#e11d48;color:#fff;font-weight:900;font-size:5.4cqw;line-height:1.15;
+    padding:2.4cqw 5cqw;border-radius:4.5cqw;box-shadow:0 5px 16px rgba(0,0,0,.5);max-width:94cqw}
+  #subtitle{color:#fde68a;font-size:3.4cqw;font-weight:800;text-shadow:0 2px 5px #000;margin-top:.6cqw}
+  #hint{margin-top:1.4cqw;color:#fff;font-size:3.6cqw;font-weight:700;text-shadow:0 2px 5px #000}
   #result{position:absolute;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:rgba(8,2,28,.55)}
   #resultCard{background:rgba(16,6,44,.94);border:3px solid #ffd60a;border-radius:5cqw;padding:5cqw 6cqw;color:#fff;text-align:center;width:84%}
   #resultCard h2{font-size:7cqw;font-weight:900;color:#ffd60a}
@@ -70,7 +71,7 @@
   <canvas id="cv" width="540" height="960"></canvas>
 
   <div class="hud" id="top">
-    <div id="title"><span class="r">TROLL</span> <span class="b">WARS</span></div>
+    <div><div id="title"><span class="r">PERANG PRANK</span> <span class="b">AVENGERS</span></div><div id="subtitle">Troll lawanmu, jangan sampai kena balik!</div></div>
     <div id="phaseBox"><div id="phase">CHALLENGE</div><div id="timer">0:15</div></div>
   </div>
 
@@ -127,12 +128,12 @@ const charOffset=Math.floor(Math.random()*4);
 
 /* ---------- konstanta kanonis ---------- */
 const PHASES=[
-  {id:'CHALLENGE',label:'CHALLENGE',sec:15,hint:'TEBAK KATA KILAT! ketik jawaban petunjuk di komen 🎯'},
-  {id:'JOIN',label:'JOIN!',sec:15,hint:'komen JOIN — avatar kamu masuk arena!'},
-  {id:'MATCH',label:'TROLL BATTLE',sec:45,hint:'komen TROLL / VOTE nama pemain favoritmu 🗳️'},
-  {id:'REVENGE',label:'REVENGE!',sec:30,hint:'yang kena troll, balas sekarang! 🔥'},
-  {id:'FINAL_CHAOS',label:'FINAL CHAOS',sec:15,hint:'kekacauan terakhir! gift = efek komedi saja, skor tetap 🎁'},
-  {id:'RESULT',label:'RESULT',sec:10,hint:'ronde berikutnya sebentar lagi…'}
+  {id:'CHALLENGE',label:'RONDE 1: TEBAK KATA',sec:15,cta:'TEBAK KATANYA! KETIK JAWABAN DI KOMEN',hint:'Jawab benar = poin. Sekalian ikut main!'},
+  {id:'JOIN',label:'MASUK ARENA',sec:15,cta:'KOMEN "JOIN" BUAT MAIN!',hint:'Avatar kamu langsung masuk arena'},
+  {id:'MATCH',label:'RONDE 2: SERANG LAWANMU',sec:45,cta:'KOMEN "TROLL" BUAT SERANG LAWANMU!',hint:'Dukung jagoanmu: VOTE + nama pemain'},
+  {id:'REVENGE',label:'RONDE 3: BALAS DENDAM',sec:30,cta:'KOMEN "REVENGE" BUAT BALAS!',hint:'Yang tadi kena prank, ini giliranmu'},
+  {id:'FINAL_CHAOS',label:'FINAL: CHAOS',sec:15,cta:'CHAOS! SPAM "TROLL" + TAP LIKE!',hint:'Gift = efek prank komedi, skor tetap adil'},
+  {id:'RESULT',label:'HASIL',sec:10,cta:'PEMENANGNYA DI ATAS!',hint:'Ronde baru sebentar lagi, siap-siap JOIN'}
 ];
 const SPEED=3; // demo dipercepat x3, label fase tetap benar
 /* Skor kanonis (dokumen 15): tiap komponen dinormalisasi 0-100 lalu dibobot.
@@ -162,6 +163,7 @@ const PRANK_LABEL={GIANT_HEAD:'kepala raksasa',TINY_BODY:'badan mini',CLOWN_TRAN
   SLIPPERY_FLOOR:'lantai licin',TOMATO_RAIN:'hujan tomat',FOAM_EXPLOSION:'ledakan busa',
   STICKY_NET:'jaring lengket',WIND_BLAST:'hembusan angin',GRAVITY_FLIP:'gravitasi terbalik',
   FUNNY_FACE:'muka konyol',SILLY_DANCE:'joget konyol',REVERSE_CONTROL:'jalan mundur'};
+const CHAR_NAME={red1:'Iron Man',red2:'Thor',red3:'Hulk',red4:'Black Widow',blue1:'Captain America',blue2:'Spider-Man',blue3:'Doctor Strange',blue4:'Black Panther'};
 const NAMES=['raka','sinta','dimas','putri','fajar','wulan','bima','dewi','gilang','nara','bayu','tara',
   'yoga','rina','agus','maya','dodi','lia','rian','sari'];
 const SKIN=['#f2c79b','#e8a97e','#c97b4a','#8d5524','#f7d7b5'];
@@ -489,7 +491,8 @@ function troll(attacker,prank){
   prank=prank||rand(PRANKS);
   applyPrank(target,prank,attacker);
   target.counterOpps++;addActivity(attacker,activityBucket());refreshScore();
-  banner('🤡 '+attacker.name+' men-troll '+target.name+': '+PRANK_LABEL[prank]+'!');
+  banner('🤡 '+attacker.name+' ('+CHAR_NAME[attacker.char]+') → '+target.name+' ('+CHAR_NAME[target.char]+'): '+PRANK_LABEL[prank].toUpperCase()+'!');
+  showCounterHint();
   announceMock(target.name,PRANK_LABEL[prank]);
 }
 function counter(){
@@ -510,7 +513,7 @@ function revenge(){
   applyPrank(target,prank,victim);
   target.counterOpps++;addActivity(victim,activityBucket());refreshScore();
   sfx('revenge',true);
-  banner('🔥 REVENGE! '+victim.name+' membalas '+target.name+': '+PRANK_LABEL[prank]+'!');
+  banner('🔥 REVENGE! '+victim.name+' ('+CHAR_NAME[victim.char]+') → '+target.name+' ('+CHAR_NAME[target.char]+'): '+PRANK_LABEL[prank].toUpperCase()+'!');
   announce('Revenge! '+victim.name+' membalas ke '+target.name+'!',1);
 }
 function addLikes(n){
@@ -540,11 +543,18 @@ function gift(tier){ // gift = efek/intervensi komedi SAJA, tidak menyentuh komp
     banner('👑 ULTIMATE CHAOS dari '+sender+'! ARENA KACAU!',3600);sfx('chaos',true)}
 }
 
+let ctaTimer=null;
+function showCounterHint(){
+  const el=$('cta');el.textContent='KENA PRANK! KOMEN "COUNTER" CEPAT!';
+  clearTimeout(ctaTimer);
+  ctaTimer=setTimeout(()=>{el.textContent=PHASES[phaseIdx].cta},3000);
+}
 /* ---------- fase ---------- */
 function setPhase(i){
   phaseIdx=i;phaseLeft=PHASES[i].sec;
   $('phase').textContent=PHASES[i].label;
   $('hint').textContent=PHASES[i].hint;
+  $('cta').textContent=PHASES[i].cta;
   $('result').style.display=PHASES[i].id==='RESULT'?'flex':'none';
   if(PHASES[i].id==='CHALLENGE'){startChallenge();sfx('phase',true);
     banner('🎯 Ronde '+round+': TEBAK KATA KILAT!');
@@ -555,11 +565,11 @@ function setPhase(i){
       announce('Pemenang tebak kata: '+challenge.winners.join(', ')+'!',2);
     else announce('Komen JOIN buat masuk arena!',1)}
   if(PHASES[i].id==='MATCH'){banner('🤡 TROLL BATTLE dimulai!');sfx('cheer',true);
-    announce('Troll battle dimulai! Rival sudah terkunci!',2)}
+    announce('Serang lawanmu! Komen TROLL buat nge-prank dia!',2)}
   if(PHASES[i].id==='REVENGE'){banner('🔥 REVENGE! yang kena troll, balas!');sfx('revenge',true);
-    announce('Fase revenge! Yang kena troll, balas sekarang!',2)}
+    announce('Balas dendam! Yang kena prank, komen REVENGE sekarang!',2)}
   if(PHASES[i].id==='FINAL_CHAOS'){banner('🌪️ FINAL CHAOS!');sfx('chaos',true);
-    announce('Final chaos! Semua boleh kacau!',2);
+    announce('Final chaos! Spam TROLL dan tap like!',2);
     players.forEach(p=>applyPrank(p,rand(PRANKS),null))}
   if(PHASES[i].id==='RESULT')showResult();
 }
@@ -779,13 +789,19 @@ function drawPlayer(p,now){
 /* QA-FIX b: username digambar paling akhir (z-order atas) dengan pill kontras */
 function drawLabel(p){
   const x=p._labelX??p.x,y=p._labelY??p.y;
-  ctx.font='800 15px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
-  const label=p.name+' · '+p.score.toFixed(1);
-  const wdt=ctx.measureText(label).width+18;
+  const leader=players.length>1&&p.score>0&&p.score>=Math.max(...players.map(o=>o.score));
+  ctx.font='800 16px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  const label=(leader?'👑 ':'')+p.name+' · '+p.score.toFixed(1);
+  const wdt=ctx.measureText(label).width+20;
   ctx.fillStyle=p.team==='red'?'rgba(127,29,29,.95)':'rgba(23,37,84,.95)';
-  ctx.beginPath();ctx.roundRect(x-wdt/2,y+12,wdt,23,11);ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.5;ctx.stroke();
-  ctx.fillStyle='#fff';ctx.fillText(label,x,y+24);
+  ctx.beginPath();ctx.roundRect(x-wdt/2,y+12,wdt,25,12);ctx.fill();
+  ctx.strokeStyle=leader?'#ffd60a':'rgba(255,255,255,.85)';ctx.lineWidth=leader?2.5:1.5;ctx.stroke();
+  ctx.fillStyle='#fff';ctx.fillText(label,x,y+25);
+  /* badge nomor pasangan: lawanmu memakai nomor yang sama */
+  const bx=x-wdt/2-2,by=y+12;
+  ctx.fillStyle='#ffd60a';ctx.beginPath();ctx.arc(bx,by,12,0,7);ctx.fill();
+  ctx.strokeStyle='#111827';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#111827';ctx.font='900 15px Arial';ctx.fillText(String(p.idx+1),bx,by+1);
 }
 
 /* ---------- render ---------- */
@@ -820,14 +836,6 @@ function frame(now){
   shade.addColorStop(.86,'rgba(10,2,32,0)');shade.addColorStop(1,'rgba(10,2,32,.5)');
   ctx.fillStyle=shade;ctx.fillRect(-20,-20,W+40,H+40);
 
-  // garis rivalry
-  ctx.lineWidth=2.5;ctx.setLineDash([7,8]);ctx.lineDashOffset=-now/60;
-  teamPlayers('red').forEach(p=>{
-    const r=rivalOf(p);if(!r)return;
-    ctx.strokeStyle='rgba(255,214,10,.55)';
-    ctx.beginPath();ctx.moveTo(p.x,p.y-p.h*.55);ctx.lineTo(r.x,r.y-r.h*.55);ctx.stroke();
-  });
-  ctx.setLineDash([]);
 
   const ordered=players.slice().sort((a,b)=>a.y-b.y); /* painter's order: belakang dulu, depan terakhir */
   ordered.forEach(p=>drawPlayer(p,now));

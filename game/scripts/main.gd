@@ -4,7 +4,7 @@ extends Node2D
 ## SINGLE SOURCE OF TRUTH: the Node bridge MatchEngine
 ## (bridge/src/match.js) owns state machine timing, registry, rivalry,
 ## scoring 30/30/25/15, voting, counter window and revenge rights.
-## This script renders: arena, formation (max 24, 12/team), rivalry lines,
+## This script renders: arena, formation (max 24, 12/team),
 ## 12 prank visuals, gift tier effects, like meter, voting, leaderboard,
 ## result screen, and mirrors the phase timer HUD from MATCH_STATE.
 ## Protocol "1.0" ws://127.0.0.1:8765 (docs/11); payloads only gained fields.
@@ -42,20 +42,28 @@ const PRANK_NAMES := {
 	"GRAVITY_FLIP": "GRAVITASI TERBALIK", "FUNNY_FACE": "MUKA LUCU",
 	"SILLY_DANCE": "JOGET KONYOL", "REVERSE_CONTROL": "KONTROL TERBALIK",
 }
+# Fase = tujuan dalam bahasa bayi (keputusan Sean 27 Des 2026: HUD harus
+# mengajarkan sendiri; satu instruksi utama besar per momen).
 const PHASE_TITLES := {
 	"BOOT": "BOOT", "CONNECTING": "MENGHUBUNGKAN...", "IDLE": "MENUNGGU MATCH",
-	"CHALLENGE": "CHALLENGE!", "JOIN": "JOIN SEKARANG!", "MATCH": "TROLL BATTLE!",
-	"REVENGE": "REVENGE!", "FINAL_CHAOS": "FINAL CHAOS!", "RESULT": "HASIL!",
+	"CHALLENGE": "RONDE 1: TEBAK KATA", "JOIN": "MASUK ARENA",
+	"MATCH": "RONDE 2: SERANG LAWANMU", "REVENGE": "RONDE 3: BALAS DENDAM",
+	"FINAL_CHAOS": "FINAL: CHAOS", "RESULT": "HASIL",
 	"RECONNECTING": "MENYAMBUNG ULANG...", "ERROR": "ERROR",
 }
 const PHASE_PROMPTS := {
-	"CHALLENGE": "TEBAK KATA KILAT! Ketik jawaban petunjuk di komen!",
-	"JOIN": "Ketik JOIN / RED / BLUE buat masuk arena!",
-	"MATCH": "Ketik TROLL buat prank rival! Kena prank? COUNTER!",
-	"REVENGE": "Yang kena prank: ketik REVENGE buat balas dendam!",
-	"FINAL_CHAOS": "Chaos terakhir! TROLL + VOTE jagoanmu!",
-	"RESULT": "Skor dibekukan. Ronde berikut sebentar lagi...",
-	"IDLE": "Bridge terhubung. Match mulai otomatis.",
+	"CHALLENGE": "TEBAK KATANYA! KETIK JAWABAN DI KOMEN",
+	"JOIN": "KOMEN \"JOIN\" BUAT MAIN!",
+	"MATCH": "KOMEN \"TROLL\" BUAT SERANG LAWANMU!\nDukung jagoanmu: VOTE + nama pemain",
+	"REVENGE": "KOMEN \"REVENGE\" BUAT BALAS!",
+	"FINAL_CHAOS": "CHAOS! SPAM \"TROLL\" + TAP LIKE!",
+	"RESULT": "PEMENANGNYA DI ATAS!",
+	"IDLE": "Match mulai otomatis, siap-siap JOIN!",
+}
+const CHAR_NAMES := {
+	"RED1": "Iron Man", "RED2": "Thor", "RED3": "Hulk", "RED4": "Black Widow",
+	"BLUE1": "Captain America", "BLUE2": "Spider-Man",
+	"BLUE3": "Doctor Strange", "BLUE4": "Black Panther",
 }
 
 enum State { BOOT, CONNECTING, IDLE, CHALLENGE, JOIN, MATCH, REVENGE, FINAL_CHAOS, RESULT, RECONNECTING, ERROR }
@@ -73,7 +81,6 @@ var event_counter := 0
 var applied_ids: Dictionary = {}
 var players: Dictionary = {} # user_id -> entry dict (see _spawn_player)
 var rivalry: Array = [] # [{red_user_id, blue_user_id, ...}]
-var rivalry_lines: Dictionary = {} # "red|blue" -> Line2D
 var round_no := 0
 var timer_left := 0.0 # real seconds, from MATCH_STATE seconds_left
 var timer_total := 1.0
@@ -102,7 +109,6 @@ var stat_challenge_correct := 0
 var winner_name := ""
 
 var world_root: Node2D
-var lines_root: Node2D
 var players_root: Node2D
 var fx_root: Node2D
 var confetti: CPUParticles2D
@@ -298,8 +304,6 @@ func _build_scene() -> void:
 	divider.position = Vector2(CANVAS.x * 0.5 - 2, 540)
 	divider.size = Vector2(4, 940)
 	world_root.add_child(divider)
-	lines_root = Node2D.new()
-	world_root.add_child(lines_root)
 	players_root = Node2D.new()
 	world_root.add_child(players_root)
 	fx_root = Node2D.new()
@@ -309,39 +313,49 @@ func _build_scene() -> void:
 
 	var ui := CanvasLayer.new()
 	add_child(ui)
-	var title := _make_label("TROLL WARS", 76, Color(1.0, 0.85, 0.2))
+	var title := _make_label("PERANG PRANK AVENGERS", 58, Color(1.0, 0.85, 0.2))
 	title.position = Vector2(0, 18)
 	title.size = Vector2(CANVAS.x, 96)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(title)
 	round_label = _make_label("", 34, Color.WHITE)
-	round_label.position = Vector2(36, 34)
+	round_label.position = Vector2(36, 140)
 	round_label.size = Vector2(300, 48)
 	ui.add_child(round_label)
 	conn_label = _make_label("CONNECTING", 30, Color(0.7, 0.9, 1))
-	conn_label.position = Vector2(CANVAS.x - 336, 38)
+	conn_label.position = Vector2(CANVAS.x - 336, 140)
 	conn_label.size = Vector2(300, 44)
 	conn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(conn_label)
-	phase_label = _make_label("BOOT", 66, Color.WHITE)
-	phase_label.position = Vector2(0, 112)
-	phase_label.size = Vector2(CANVAS.x, 84)
+	var subtitle := _make_label("Troll lawanmu, jangan sampai kena balik!", 36, Color(1.0, 0.92, 0.6))
+	subtitle.position = Vector2(0, 92)
+	subtitle.size = Vector2(CANVAS.x, 48)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.add_child(subtitle)
+	phase_label = _make_label("BOOT", 46, Color.WHITE)
+	phase_label.position = Vector2(0, 140)
+	phase_label.size = Vector2(CANVAS.x, 58)
 	phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(phase_label)
-	prompt_label = _make_label("", 33, Color(1, 0.95, 0.75))
-	prompt_label.position = Vector2(40, 198)
-	prompt_label.size = Vector2(CANVAS.x - 80, 46)
+	var prompt_bg := ColorRect.new()
+	prompt_bg.color = Color(0.62, 0.05, 0.16, 0.92)
+	prompt_bg.position = Vector2(30, 200)
+	prompt_bg.size = Vector2(CANVAS.x - 60, 118)
+	ui.add_child(prompt_bg)
+	prompt_label = _make_label("", 50, Color.WHITE)
+	prompt_label.position = Vector2(40, 206)
+	prompt_label.size = Vector2(CANVAS.x - 80, 108)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui.add_child(prompt_label)
 	timer_label = _make_label("", 64, Color(1, 0.9, 0.4))
-	timer_label.position = Vector2(0, 248)
+	timer_label.position = Vector2(0, 322)
 	timer_label.size = Vector2(CANVAS.x, 78)
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(timer_label)
 	var timer_bg := ColorRect.new()
 	timer_bg.color = Color(0, 0, 0, 0.55)
-	timer_bg.position = Vector2(140, 330)
+	timer_bg.position = Vector2(140, 404)
 	timer_bg.size = Vector2(CANVAS.x - 280, 20)
 	ui.add_child(timer_bg)
 	timer_bar_fg = ColorRect.new()
@@ -352,17 +366,17 @@ func _build_scene() -> void:
 
 	# Team score bars
 	red_score_label = _make_label("RED 0.0", 40, Color(1, 0.5, 0.5))
-	red_score_label.position = Vector2(40, 362)
+	red_score_label.position = Vector2(40, 432)
 	red_score_label.size = Vector2(460, 52)
 	ui.add_child(red_score_label)
 	blue_score_label = _make_label("BLUE 0.0", 40, Color(0.5, 0.75, 1))
-	blue_score_label.position = Vector2(580, 362)
+	blue_score_label.position = Vector2(580, 432)
 	blue_score_label.size = Vector2(460, 52)
 	blue_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.add_child(blue_score_label)
 	var red_bg := ColorRect.new()
 	red_bg.color = Color(0, 0, 0, 0.55)
-	red_bg.position = Vector2(40, 418)
+	red_bg.position = Vector2(40, 488)
 	red_bg.size = Vector2(460, 24)
 	ui.add_child(red_bg)
 	red_bar_fg = ColorRect.new()
@@ -372,7 +386,7 @@ func _build_scene() -> void:
 	ui.add_child(red_bar_fg)
 	var blue_bg := ColorRect.new()
 	blue_bg.color = Color(0, 0, 0, 0.55)
-	blue_bg.position = Vector2(580, 418)
+	blue_bg.position = Vector2(580, 488)
 	blue_bg.size = Vector2(460, 24)
 	ui.add_child(blue_bg)
 	blue_bar_fg = ColorRect.new()
@@ -383,12 +397,12 @@ func _build_scene() -> void:
 
 	banner_panel = ColorRect.new()
 	banner_panel.color = Color(0, 0, 0, 0.75)
-	banner_panel.position = Vector2(40, 458)
+	banner_panel.position = Vector2(40, 528)
 	banner_panel.size = Vector2(CANVAS.x - 80, 84)
 	banner_panel.visible = false
 	ui.add_child(banner_panel)
 	banner_label = _make_label("", 42, Color.WHITE)
-	banner_label.position = Vector2(60, 472)
+	banner_label.position = Vector2(60, 542)
 	banner_label.size = Vector2(CANVAS.x - 120, 60)
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_label.clip_text = true
@@ -439,12 +453,12 @@ func _build_scene() -> void:
 
 	challenge_panel = ColorRect.new()
 	challenge_panel.color = Color(0.1, 0.05, 0.3, 0.88)
-	challenge_panel.position = Vector2(40, 458)
+	challenge_panel.position = Vector2(40, 528)
 	challenge_panel.size = Vector2(CANVAS.x - 80, 96)
 	challenge_panel.visible = false
 	ui.add_child(challenge_panel)
 	challenge_label = _make_label("", 36, Color(1, 0.95, 0.6))
-	challenge_label.position = Vector2(60, 466)
+	challenge_label.position = Vector2(60, 536)
 	challenge_label.size = Vector2(CANVAS.x - 120, 84)
 	challenge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	challenge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -452,7 +466,7 @@ func _build_scene() -> void:
 	ui.add_child(challenge_label)
 	mute_button = Button.new()
 	mute_button.text = "🔊"
-	mute_button.position = Vector2(CANVAS.x - 116, 176)
+	mute_button.position = Vector2(CANVAS.x - 116, 630)
 	mute_button.size = Vector2(84, 60)
 	mute_button.add_theme_font_size_override("font_size", 34)
 	mute_button.pressed.connect(_toggle_mute)
@@ -746,7 +760,7 @@ func _update_timer_hud() -> void:
 		return
 	if timer_total > 0.01 and state in [State.CHALLENGE, State.JOIN, State.MATCH,
 			State.REVENGE, State.FINAL_CHAOS, State.RESULT]:
-		timer_label.text = str(int(ceil(timer_left * server_speed))) # match seconds
+		timer_label.text = "⏱ %d detik" % int(ceil(timer_left * server_speed))
 		timer_label.label_settings.font_color = Color(1, 0.35, 0.3) if timer_left * server_speed <= 5.0 else Color(1, 0.9, 0.4)
 		timer_bar_fg.size.x = (CANVAS.x - 280.0) * clampf(timer_left / timer_total, 0.0, 1.0)
 	else:
@@ -960,13 +974,13 @@ func _on_phase_audio(state_name: String) -> void:
 			_announce("Komen JOIN buat masuk arena!", 1)
 		"MATCH":
 			_play_sfx("sfx_crowd_cheer", -6.0, true)
-			_announce("Troll battle dimulai! Rival sudah terkunci!", 2)
+			_announce("Serang lawanmu! Komen TROLL buat nge-prank dia!", 2)
 		"REVENGE":
 			_play_sfx("sfx_revenge_sting", -5.0, true)
-			_announce("Fase revenge! Yang kena troll, balas sekarang!", 2)
+			_announce("Balas dendam! Yang kena prank, komen REVENGE sekarang!", 2)
 		"FINAL_CHAOS":
 			_play_sfx("sfx_chaos", -4.0, true)
-			_announce("Final chaos! Semua boleh kacau!", 2)
+			_announce("Final chaos! Spam TROLL dan tap like!", 2)
 		"RESULT":
 			pass # jingle + announcer pemenang di _on_result
 
@@ -1002,13 +1016,13 @@ func _spawn_player(uid: String, username: String, team: String, slot: int) -> vo
 	var fx := FxDrawer.new()
 	root.add_child(fx)
 	var name_color := Color(1.0, 0.55, 0.55) if team == "RED" else Color(0.55, 0.78, 1.0)
-	var name_label := _make_label(username, 27, name_color)
+	var name_label := _make_label("[%d] %s" % [slot + 1, username], 30, name_color)
 	name_label.position = Vector2(-115, 68)
 	name_label.size = Vector2(230, 38)
 	name_label.clip_text = true
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(name_label)
-	var score_label := _make_label("", 23, Color(1, 0.9, 0.45))
+	var score_label := _make_label("", 30, Color(1, 0.9, 0.45))
 	score_label.position = Vector2(-115, 102)
 	score_label.size = Vector2(230, 34)
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1090,41 +1104,18 @@ func _layout_players() -> void:
 		var x := (175.0 + col * 230.0) if team == "RED" else (675.0 + col * 230.0)
 		entry["base_pos"] = Vector2(x, 606.0 + row * 152.0)
 		entry["root"].position = entry["base_pos"]
-	_rebuild_rivalry_lines()
-
-
-func _rebuild_rivalry_lines() -> void:
-	for key in rivalry_lines.keys():
-		rivalry_lines[key].queue_free()
-	rivalry_lines.clear()
-	for pair_v in rivalry:
-		var pair: Dictionary = pair_v
-		var red_id := str(pair.get("red_user_id", ""))
-		var blue_id := str(pair.get("blue_user_id", ""))
-		if not players.has(red_id) or not players.has(blue_id):
-			continue
-		var line := Line2D.new()
-		line.points = PackedVector2Array([players[red_id]["base_pos"], players[blue_id]["base_pos"]])
-		line.width = 3.0
-		line.default_color = Color(1, 1, 1, 0.22)
-		lines_root.add_child(line)
-		rivalry_lines[red_id + "|" + blue_id] = line
-		rivalry_lines[blue_id + "|" + red_id] = line
-
-
-func _flash_rivalry_line(a: String, b: String) -> void:
-	var key := a + "|" + b
-	if rivalry_lines.has(key):
-		var line: Line2D = rivalry_lines[key]
-		line.default_color = Color(1, 0.85, 0.3, 0.95)
-		line.width = 7.0
-		var tween := create_tween()
-		tween.tween_property(line, "default_color", Color(1, 1, 1, 0.22), 0.9)
-		tween.parallel().tween_property(line, "width", 3.0, 0.9)
 
 
 func _prank_label(prank_id: String) -> String:
 	return str(PRANK_NAMES.get(prank_id, prank_id))
+
+
+func _char_name(uid: String) -> String:
+	if not players.has(uid):
+		return "?"
+	var entry: Dictionary = players[uid]
+	var key := str(entry["team"]) + str((int(entry["slot"]) % 4) + 1)
+	return str(CHAR_NAMES.get(key, "?"))
 
 
 func _on_prank(payload: Dictionary, kind: String) -> void:
@@ -1135,11 +1126,11 @@ func _on_prank(payload: Dictionary, kind: String) -> void:
 	var target_name := str(payload.get("target_username", target))
 	if kind == "troll":
 		stat_pranks[prank_id] = true
-		_show_banner("%s nge-prank %s: %s!" % [src_name, target_name, _prank_label(prank_id)])
+		_show_banner("%s (%s) → %s (%s): %s!" % [src_name, _char_name(src), target_name, _char_name(target), _prank_label(prank_id)])
 	elif kind == "counter":
 		_show_banner("%s COUNTER! %s kena %s!" % [src_name, target_name, _prank_label(prank_id)])
 	else:
-		_show_banner("REVENGE! %s balas ke %s: %s!" % [src_name, target_name, _prank_label(prank_id)])
+		_show_banner("REVENGE! %s (%s) → %s (%s): %s!" % [src_name, _char_name(src), target_name, _char_name(target), _prank_label(prank_id)])
 		if players.has(src):
 			players[src]["revenge_ready"] = false
 	_play_sfx("sfx_prank_" + prank_id.to_lower(), -5.0, kind != "troll")
@@ -1162,7 +1153,9 @@ func _on_prank(payload: Dictionary, kind: String) -> void:
 	if payload.has("counter_window_real_seconds") and players.has(target):
 		players[target]["counter_until"] = elapsed + float(payload["counter_window_real_seconds"])
 		players[target]["revenge_ready"] = true
-	_flash_rivalry_line(src, target)
+	if kind == "troll":
+		# Petunjuk kontekstual: korban punya jendela counter sekarang.
+		_show_banner("%s KENA PRANK! KOMEN \"COUNTER\" CEPAT!" % target_name)
 
 
 func _on_gift(payload: Dictionary) -> void:
@@ -1265,7 +1258,8 @@ func _on_score_update(payload: Dictionary) -> void:
 			players[uid]["score"] = float(e.get("total", 0.0))
 			players[uid]["votes"] = int(e.get("votes", 0))
 			players[uid]["revenge_ready"] = bool(e.get("revenge_ready", false))
-			players[uid]["score_label"].text = "%.1f" % float(e.get("total", 0.0))
+			var is_leader := int(e.get("rank", 99)) == 1 and float(e.get("total", 0.0)) > 0.0
+			players[uid]["score_label"].text = ("👑 %.1f" if is_leader else "%.1f") % float(e.get("total", 0.0))
 	_update_team_scores(payload.get("team_scores", {}))
 	_update_vote_panel()
 
