@@ -35,11 +35,17 @@ klaim terukur.
 - [x] Live di https://troll-wars-xam10.vercel.app/ + QA visual (safe area,
   banner, like meter, anti-tumpuk avatar)
 - [ ] Verdict visual final Sean atas sprite avatar ⏳
-- [ ] Tema karakter mirip Avengers ⏳⚠️ — Sean minta karakter dibuat mirip
-  Avengers (26 Des 2026). Karakter/sprite turunan Marvel untuk game
-  monetisasi gift berisiko klaim hak cipta/takedown; set orisinal tetap
-  default sampai ada keputusan sadar risiko dari Sean. Sheet turunan yang
-  sempat digenerate TIDAK dipasang/dipublish.
+- [x] Tema karakter mirip Avengers ⚠️ — selesai 26 Des 2026 malam atas
+  keputusan Sean: sprite chibi digenerate memakai foto referensi
+  (Merah: Iron Man, Thor, Hulk, Black Widow; Biru: Captain America,
+  Spider-Man, Doctor Strange, Black Panther), dipasang sebagai default
+  prototype web + Godot (`assets/chars-avengers/`), set orisinal tetap
+  di `assets/chars/` sebagai fallback. Risiko dicatat terbuka: karakter
+  Marvel berhak cipta, pemakaian di game monetisasi gift berisiko klaim
+  hak cipta/takedown — Sean memutuskan lanjut dengan risiko ini
+  (lihat `prototype/assets/SOURCES.md`). Foto referensi mentah
+  (`prototype/assets/ref/`, ±6 MB) di-gitignore agar repo tidak bengkak;
+  sheet hasil generate disimpan di `prototype/assets/raw-avengers/`.
 - [x] Skor prototype formula 30/30/25/15 + voting (tombol VOTE + demo vote,
   gift tanpa skor) — live 26 Des 2026 malam
 

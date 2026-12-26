@@ -111,7 +111,7 @@ if(new URLSearchParams(location.search).get('live')==='1')document.body.classLis
 const bg=new Image();bg.src='assets/arena.jpg';
 /* sprite avatar proper: 4 karakter per tim, preload; fallback vector bila gagal load */
 const SPRITES={};
-['red','blue'].forEach(t=>{for(let i=1;i<=4;i++){const im=new Image();im.src='assets/chars/'+t+i+'.png';SPRITES[t+i]=im}});
+['red','blue'].forEach(t=>{for(let i=1;i<=4;i++){const im=new Image();im.src='assets/chars-avengers/'+t+i+'.png';SPRITES[t+i]=im}});
 const charOffset=Math.floor(Math.random()*4);
 
 /* ---------- konstanta kanonis ---------- */

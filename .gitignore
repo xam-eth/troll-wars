@@ -20,3 +20,6 @@ Thumbs.db
 # Tambahan persiapan push
 **/.godot/
 *.private.json
+
+# Foto referensi mentah Avengers (besar, lokal saja — lihat prototype/assets/SOURCES.md)
+prototype/assets/ref/

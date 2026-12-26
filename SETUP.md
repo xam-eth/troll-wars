@@ -30,7 +30,7 @@ cd troll-wars
 powershell -ExecutionPolicy Bypass -File tools\decode-assets.ps1
 ```
 
-Langkah decode wajib sekali: 20 file gambar (arena, sprite) tersimpan di
+Langkah decode wajib sekali: 38 file gambar (arena, sprite orisinal + Avengers, sheet) tersimpan di
 repo sebagai `assets-b64/*.b64` karena jalur push Muse menolak biner;
 script di atas mengembalikannya ke path asli (`game/assets/`,
 `prototype/assets/`). Sesudah itu folder `assets-b64` boleh dihapus.

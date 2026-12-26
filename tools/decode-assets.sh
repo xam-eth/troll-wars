@@ -1,5 +1,5 @@
 #!/bin/sh
-# Decode 20 file gambar dari assets-b64/*.b64 ke path aslinya. Jalankan dari root repo.
+# Decode file gambar dari assets-b64/*.b64 ke path aslinya. Jalankan dari root repo.
 set -e
 find assets-b64 -name '*.b64' | while read f; do
   target="${f#assets-b64/}"; target="${target%.b64}"

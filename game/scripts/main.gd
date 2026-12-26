@@ -805,7 +805,7 @@ func _spawn_player(uid: String, username: String, team: String, slot: int) -> vo
 func _load_player_texture(uid: String) -> void:
 	var entry: Dictionary = players[uid]
 	var variant := (int(entry["slot"]) % 4) + 1
-	var tex: Texture2D = load("res://assets/chars/%s%d.png" % [str(entry["team"]).to_lower(), variant])
+	var tex: Texture2D = load("res://assets/chars-avengers/%s%d.png" % [str(entry["team"]).to_lower(), variant])
 	if tex == null:
 		push_warning("char texture missing for %s" % uid)
 		return

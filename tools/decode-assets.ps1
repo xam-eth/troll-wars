@@ -1,4 +1,4 @@
-# Decode 20 file gambar dari assets-b64/*.b64 ke path aslinya.
+# Decode file gambar dari assets-b64/*.b64 ke path aslinya.
 # Jalankan dari root repo:  powershell -ExecutionPolicy Bypass -File tools\decode-assets.ps1
 $ErrorActionPreference = "Stop"
 Get-ChildItem -Recurse assets-b64 -Filter *.b64 | ForEach-Object {
