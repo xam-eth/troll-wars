@@ -8,20 +8,22 @@ const { normalizeRaw } = require('./normalizer');
 const { runSimulator } = require('./simulator');
 const { createLogger } = require('./logger');
 const { BRIDGE_HOST, BRIDGE_PORT, TIKFINITY_URL } = require('./constants');
+const { loadConfig } = require('./config');
 
 function createBridge({
   host = BRIDGE_HOST, port = BRIDGE_PORT, logger = createLogger({}),
   heartbeatMs = 10000, simulate = false, simulateDelayMs = null,
   tikfinity = true, tikfinityUrl = TIKFINITY_URL,
-  speed = 1, simSpeed = null, autostart = true,
+  speed = 1, simSpeed = null, autostart = true, config = null, configDir = undefined,
 } = {}) {
-  const queue = new EventQueue({});
+  const cfg = config || loadConfig({ dir: configDir, logger: logger.child('config') });
+  const queue = new EventQueue({ maxSize: cfg.queue.maxSize, ttlMs: cfg.queue.ttlMs });
   let tikfinityStatus = tikfinity ? 'connecting' : 'disconnected';
   const server = new GameWebSocketServer({
     host, port, logger: logger.child('server'), queue, heartbeatMs,
     getTikFinityStatus: () => tikfinityStatus,
   });
-  const pipeline = new Pipeline({ server, logger: logger.child('pipeline'), speed });
+  const pipeline = new Pipeline({ server, logger: logger.child('pipeline'), speed, config: cfg });
 
   let connector = null;
   if (tikfinity) {
@@ -64,7 +66,7 @@ function createBridge({
   });
 
   return {
-    queue, server, pipeline, connector,
+    queue, server, pipeline, connector, config: cfg,
     async start() {
       const boundPort = await server.listen();
       if (connector) connector.connect();

@@ -60,7 +60,7 @@ klaim terukur.
   hanya untuk yang terbukti
 - [ ] Toolchain terpasang + terbukti di PC Windows Sean ⏳
 
-## Phase 1 — Technical Foundation (±90%)
+## Phase 1 — Technical Foundation (±95%)
 
 - [x] Skeleton bridge Node: server `ws://127.0.0.1:8765`, HELLO/WELCOME
   `protocol_version "1.0"`, heartbeat PING/PONG
@@ -71,9 +71,14 @@ klaim terukur.
 - [x] Client TikFinity defensif + reconnect backoff (parser ⚠️ UNVERIFIED)
 - [x] Skeleton Godot 4.4 portrait 1080x1920 tersambung ke bridge,
   state BOOT/CONNECTING/IDLE/RECONNECTING/ERROR
-- [x] Test `node:test` 25/25 hijau (termasuk skor/voting/match flow) +
+- [x] Test `node:test` 33/33 hijau (skor/voting/match + config/challenge/audio) +
   Godot headless end-to-end satu match penuh SMOKE_OK (TW_SPEED=20)
-- [ ] Config loader penuh dari `config/*.json` di bridge + game
+- [x] Config loader penuh dari `config/*.json` di bridge
+  (`bridge/src/config.js`: fase, cooldown, bobot skor, like meter, maks
+  pemain, durasi prank, queue, gift tier mapping; file rusak/hilang =
+  fallback konstanta kanonis + log peringatan, tidak crash; gift
+  placeholder `enabled:false`/`UNVERIFIED_GIFT_ID` tidak pernah jalan).
+  Godot menerima nilai lewat payload bridge (satu sumber kebenaran).
 - [ ] Logging sesi lengkap sesuai `docs/21_LOGGING_AND_ANALYTICS.md`
 
 ## Phase 2 — Core Game (±95%)
@@ -109,15 +114,19 @@ klaim terukur.
   (`docs/22_SECURITY_AND_ABUSE_PREVENTION.md`)
 - [ ] Recovery: TikFinity putus di tengah match, queue tidak hilang
 
-## Phase 5 — UI/Effects (0%)
+## Phase 5 — UI/Effects (±45%)
 
 - [ ] UI final portrait + safe area + keterbacaan layar kecil
 - [ ] Efek prank final + polish visual
 - [ ] Aset 3D final (sekarang sprite 2D dari prototype)
-- [ ] Audio **diegetic** (suara dunia game: cipratan tomat, terpeleset,
-  meriam busa, sorakan penonton) — ⏳ Sean: "nanti saja" (26 Des 2026)
-- [ ] Audio **non-diegetic** (musik latar, announcer/voice di luar dunia
-  game) — ⏳ Sean: "nanti saja" (26 Des 2026)
+- [x] Audio **diegetic** (SFX 12 prank, sorak penonton, gift masuk,
+  chaos, sting counter/revenge) — sintesis prosedural orisinal:
+  WebAudio prototype + 26 `.wav` Godot dari `tools/generate-audio.py`
+  (26 Des 2026, Sean bilang "next"; pemetaan `docs/06` §9.4)
+- [x] Audio **non-diegetic** (musik latar loop party-game orisinal +
+  varian chaos, announcer Bahasa Indonesia santai TTS id-ID/DisplayServer
+  fallback banner, countdown, jingle pemenang, ducking, mute) —
+  verdict dengar Sean di perangkat nyata ⏳
 
 ## Phase 6 — Testing (±20%)
 
@@ -140,8 +149,9 @@ klaim terukur.
 2. ⏳ Fixture TikFinity di PC Sean (Phase 0) — membuka Phase 4.
 3. ✅ Phase 2–3: gameplay penuh (fase match, 12 prank, skor 30/30/25/15,
    voting, counter, revenge, gift tier, leaderboard/result, reset) —
-   sumber kebenaran bridge MatchEngine, Godot renderer. Sisa: verdict
-   visual Sean, challenge mechanic final (sekarang tap race placeholder),
-   balancing dari data LIVE.
-4. Audio diegetic + non-diegetic saat Sean bilang lanjut.
+   sumber kebenaran bridge MatchEngine, Godot renderer. Challenge final
+   TEBAK KATA KILAT (3 petunjuk/ronde, ketik jawaban di komen, anti-spam
+   1 poin/pemain/ronde) menggantikan tap race 26 Des 2026. Sisa: verdict
+   visual Sean, balancing dari data LIVE.
+4. ✅ Audio diegetic + non-diegetic prosedural orisinal (26 Des 2026).
 5. Phase 6–7: uji Windows/OBS, LIVE test, balancing dari data nyata.

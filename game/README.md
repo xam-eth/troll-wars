@@ -34,7 +34,7 @@ selama bridge hidup.
    godotengine.org, buka/import folder `game/` ini, tekan Play (F5).
    Window dev tampil 540x960; kanvas logika tetap 1080x1920.
 3. Begitu Godot connect, match + simulator mulai dari t0 yang sama:
-   CHALLENGE tap race → JOIN 14 pemain → 12 prank beruntun ke rival →
+   CHALLENGE TEBAK KATA → JOIN 14 pemain → 12 prank beruntun ke rival →
    counter/revenge/vote/gift tier 1–4 → like chaos → RESULT → ronde 2.
 
 ## Smoke test + mode cepat
@@ -46,7 +46,7 @@ di bridge dan Godot. Bridge: `TW_SPEED=20 TW_SIM_SPEED=20 npm run simulate`
 ```text
 Godot --headless --path game --import
 TW_SPEED=20 Godot --headless --path game -- --tw-smoke
-# SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1 winner=BestiMerah
+# SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1 challenge=5 winner=BestiMerah
 ```
 
 `--tw-screenshot=/path/abs.png` menyimpan screenshot result screen lalu
@@ -57,7 +57,17 @@ window nyata/Xvfb, mis.
 di speed lebih rendah (8) agar frame RESULT sempat ter-render.
 Bridge URL bisa diganti: `TW_BRIDGE_URL` env atau `--tw-url=ws://...`.
 
-Aset `assets/arena.jpg` + `assets/chars/*.png` disalin dari `prototype/`
-(Tahap 1). Scene utama `scenes/Main.tscn` tipis; semua node dibangun dari
-`scripts/main.gd` (~1.180 baris) agar aman ditulis tangan. Tanpa audio,
-tanpa karakter Marvel.
+Aset `assets/arena.jpg` + sprite `assets/chars-avengers/*.png` (default,
+keputusan Sean; `assets/chars/` orisinal sebagai fallback). Scene utama
+`scenes/Main.tscn` tipis; semua node dibangun dari `scripts/main.gd`
+agar aman ditulis tangan.
+
+Audio (26 Des 2026): diegetic SFX 12 prank + sorak penonton + gift/chaos
++ sting counter/revenge dari `assets/audio/*.wav` (26 file sintesis
+prosedural orisinal, regenerate `python3 ../tools/generate-audio.py`);
+non-diegetic musik latar loop party-game (+ varian chaos), announcer
+Bahasa Indonesia via DisplayServer TTS bahasa `id` bila tersedia
+(fallback banner; headless/smoke tidak crash), countdown beep, jingle
+pemenang. Ducking musik saat announcer/SFX besar, cooldown SFX sejenis,
+mute tombol 🔊/🔇 atau key `M`. Panel TEBAK KATA KILAT menampilkan
+petunjuk + huruf acak selama fase CHALLENGE.

@@ -5,7 +5,9 @@
 // player registry (max 24 active, 12/team, overflow queue), personal
 // rivalry pairing, scoring (Challenge 30 / Voting 30 / Counter 25 /
 // Activity 15; gift NEVER adds win score), voting, counter window (5s),
-// revenge rights (1x per REVENGE phase), gift tier targeting, like meter.
+// revenge rights (1x per REVENGE phase), gift tier targeting, like meter,
+// TEBAK KATA KILAT challenge. Tunables come from config/*.json
+// (bridge/src/config.js) with canonical constants as fallback.
 // Godot is a renderer: it mirrors state/HUD timer from MATCH_STATE and
 // draws prank/gift/vote/result visuals from protocol 1.0 events.
 // Rationale + deviation from docs/03 section 4: bridge/src/constants.js.
@@ -15,13 +17,11 @@
 // cooldowns/windows scale with it, so gameplay ratios never change.
 // All durations in payloads: *_seconds = match seconds, *_real_seconds =
 // wall-clock seconds Godot should animate with.
+const { TEAMS, ACTIVITY_MAX_POINTS, VOTE_DENOMINATOR_MIN } = require('./constants');
+const { canonicalConfig } = require('./config');
 const {
-  PRANKS, TEAMS, MAX_PLAYERS, MAX_PER_TEAM, LIKE_TARGET,
-  PHASE_DURATIONS_SECONDS, SCORE_WEIGHTS, CHALLENGE_MAX_POINTS,
-  ACTIVITY_MAX_POINTS, COUNTER_WINDOW_SECONDS, PRANK_COOLDOWN_SECONDS,
-  JOIN_COOLDOWN_SECONDS, GIFT_TIER_COOLDOWN_SECONDS, GIFT_TIER_DEFAULT_PRANK,
-  LIKE_COOLDOWN_SECONDS, VOTE_DENOMINATOR_MIN,
-} = require('./constants');
+  CHALLENGE_MAX_POINTS, normalizeAnswer, questionsForRound, pointsFor,
+} = require('./challenge');
 
 const NEXT_PHASE = {
   CHALLENGE: 'JOIN', JOIN: 'MATCH', MATCH: 'REVENGE',
@@ -35,7 +35,7 @@ const ACTIVITY_CAPS = { EARLY: 1, MATCH: 4, REVENGE: 3, FINAL_CHAOS: 2, VOTE: 1 
 class MatchEngine {
   // emit(priority, eventType, payload) — server.enqueue in production,
   // a collector in tests. now() injectable for deterministic unit tests.
-  constructor({ emit, logger, speed = 1, now = () => Date.now(), autoAdvance = true, rng = Math.random } = {}) {
+  constructor({ emit, logger, speed = 1, now = () => Date.now(), autoAdvance = true, rng = Math.random, config } = {}) {
     if (typeof emit !== 'function') throw new Error('MatchEngine requires emit(priority,type,payload)');
     this.emit = emit;
     this.logger = logger;
@@ -43,6 +43,11 @@ class MatchEngine {
     this.nowFn = now;
     this.autoAdvance = autoAdvance;
     this.rng = rng;
+    // Config (config/*.json via bridge/src/config.js) is the source of
+    // tunable values; canonical constants are the per-field fallback.
+    this.config = config || canonicalConfig();
+    this.challenge = null; // TEBAK KATA KILAT state, see startChallenge()
+    this.challengeTimer = null;
     this.state = 'IDLE';
     this.round = 0;
     this.started = false;
@@ -69,7 +74,7 @@ class MatchEngine {
     return this._matchMs;
   }
 
-  phaseDurationSeconds(state = this.state) { return PHASE_DURATIONS_SECONDS[state] || 0; }
+  phaseDurationSeconds(state = this.state) { return this.config.phaseDurations[state] || 0; }
 
   phaseSecondsLeft() { // match seconds
     const dur = this.phaseDurationSeconds();
@@ -89,6 +94,7 @@ class MatchEngine {
   stop() {
     this.started = false;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    if (this.challengeTimer) { clearTimeout(this.challengeTimer); this.challengeTimer = null; }
   }
 
   enterPhase(state, scheduledStartMatchMs = null) {
@@ -101,6 +107,8 @@ class MatchEngine {
       nowMs - scheduledStartMatchMs < this.phaseDurationSeconds(state) * 1000)
       ? scheduledStartMatchMs : nowMs;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    if (state === 'CHALLENGE') this.startChallenge();
+    if (state === 'JOIN') this.finishChallenge();
     if (state === 'MATCH') this.pairRivals();
     if (state === 'RESULT') this.publishResult();
     const dur = this.phaseDurationSeconds(state);
@@ -166,11 +174,11 @@ class MatchEngine {
   }
 
   pickTeam(preferred) {
-    if (preferred && this.teamPlayers(preferred).length < MAX_PER_TEAM) return preferred;
+    if (preferred && this.teamPlayers(preferred).length < this.config.maxPerTeam) return preferred;
     if (preferred) return null; // explicit team full -> queue, never silently flip
     const red = this.teamPlayers('RED').length;
     const blue = this.teamPlayers('BLUE').length;
-    if (red >= MAX_PER_TEAM && blue >= MAX_PER_TEAM) return null;
+    if (red >= this.config.maxPerTeam && blue >= this.config.maxPerTeam) return null;
     return red <= blue ? 'RED' : 'BLUE';
   }
 
@@ -181,7 +189,7 @@ class MatchEngine {
       if (preferredTeam && preferredTeam !== player.team) return this.teamSelect(user, preferredTeam);
       return true; // already in arena; duplicate JOIN is a no-op
     }
-    if (player && nowMs - player.lastJoinAtMatchMs < JOIN_COOLDOWN_SECONDS * 1000 && player.queued) {
+    if (player && nowMs - player.lastJoinAtMatchMs < this.config.cooldowns.join * 1000 && player.queued) {
       return false; // join spam cooldown (canonical 5s)
     }
     if (!player) {
@@ -192,7 +200,7 @@ class MatchEngine {
     player.lastJoinAtMatchMs = nowMs;
     const joinPhase = ['IDLE', 'CHALLENGE', 'JOIN'].includes(this.state);
     const team = joinPhase ? this.pickTeam(preferredTeam) : null;
-    if (team && this.activePlayers().length < MAX_PLAYERS) {
+    if (team && this.activePlayers().length < this.config.maxPlayers) {
       player.team = team; player.active = true; player.queued = false;
       this.reslot();
       this.addActivity(player, this.activityBucket());
@@ -225,8 +233,8 @@ class MatchEngine {
       return false;
     }
     if (player.team === team) return true;
-    if (this.teamPlayers(team).length >= MAX_PER_TEAM) {
-      this.notice('team_full', `Tim ${team} penuh (12).`, { user_id: player.user_id });
+    if (this.teamPlayers(team).length >= this.config.maxPerTeam) {
+      this.notice('team_full', `Tim ${team} penuh (${this.config.maxPerTeam}).`, { user_id: player.user_id });
       return false;
     }
     player.team = team;
@@ -251,7 +259,7 @@ class MatchEngine {
     const queued = [...this.players.values()].filter((p) => p.queued)
       .sort((a, b) => a.joinSeq - b.joinSeq);
     for (const player of queued) {
-      if (this.activePlayers().length >= MAX_PLAYERS) break;
+      if (this.activePlayers().length >= this.config.maxPlayers) break;
       const team = this.pickTeam(player.team) || this.pickTeam(null);
       if (!team) break;
       player.team = team; player.active = true; player.queued = false;
@@ -333,8 +341,9 @@ class MatchEngine {
       const counter = p.counterOpportunities === 0
         ? 50 : (100 * p.counterSuccess) / p.counterOpportunities;
       const activity = (100 * Math.min(p.activityPoints, ACTIVITY_MAX_POINTS)) / ACTIVITY_MAX_POINTS;
-      const total = SCORE_WEIGHTS.challenge * challenge + SCORE_WEIGHTS.voting * voting +
-        SCORE_WEIGHTS.counter * counter + SCORE_WEIGHTS.activity * activity;
+      const w = this.config.scoreWeights;
+      const total = w.challenge * challenge + w.voting * voting +
+        w.counter * counter + w.activity * activity;
       scores.set(p.user_id, { challenge, voting, counter, activity, total });
     }
     return scores;
@@ -380,7 +389,12 @@ class MatchEngine {
       match_id: `match_${this.round}`, round: this.round, state: this.state,
       entries: this.leaderboard(), team_scores: this.teamScores(),
       revenge_ready: this.activePlayers().filter((p) => p.revengeReady).map((p) => p.user_id),
-      weights: { challenge: 30, voting: 30, counter: 25, activity: 15, gift: 0 },
+      weights: {
+        challenge: round2(this.config.scoreWeights.challenge * 100),
+        voting: round2(this.config.scoreWeights.voting * 100),
+        counter: round2(this.config.scoreWeights.counter * 100),
+        activity: round2(this.config.scoreWeights.activity * 100), gift: 0,
+      },
     });
   }
 
@@ -424,7 +438,8 @@ class MatchEngine {
       rivalry: this.rivalryPairs(),
       revenge_ready: this.activePlayers().filter((p) => p.revengeReady).map((p) => p.user_id),
       team_scores: this.teamScores(),
-      like: { current: this.likeCurrent, target: LIKE_TARGET },
+      like: { current: this.likeCurrent, target: this.config.likeTarget },
+      challenge: this.challengeSnapshot(),
     };
   }
 
@@ -434,7 +449,7 @@ class MatchEngine {
 
   // --- gameplay actions -----------------------------------------------------------
   nextPrank() {
-    const prank = PRANKS[this.prankCursor % PRANKS.length];
+    const prank = this.config.pranks[this.prankCursor % this.config.pranks.length];
     this.prankCursor += 1;
     return prank;
   }
@@ -442,20 +457,145 @@ class MatchEngine {
   validPrank(arg) {
     if (!arg) return null;
     const id = String(arg).trim().toUpperCase();
-    return PRANKS.includes(id) ? id : null;
+    return this.config.pranks.includes(id) ? id : null;
   }
 
-  // CHALLENGE placeholder mechanic (design TBD): tap race. Each TROLL in
-  // CHALLENGE = +1 challenge point, cap CHALLENGE_MAX_POINTS. No prank fires.
-  challengeTap(user) {
-    if (this.state !== 'CHALLENGE') return false;
+  // --- CHALLENGE: TEBAK KATA KILAT (bridge/src/challenge.js) -------------
+  // 3 clues per round, one per window (phase duration / questions).
+  // Viewers type the answer word in chat; first correct per player per
+  // round scores (speed+accuracy), wrong guesses get a short cooldown.
+  startChallenge() {
+    const count = this.config.challenge.questionsPerRound;
+    this.challenge = {
+      questions: questionsForRound(this.round, count, this.config.challenge.bank),
+      index: 0,
+      windowSeconds: this.phaseDurationSeconds('CHALLENGE') / count,
+      questionStartMatchMs: this.phaseStartMatchMs,
+      correctOrder: 0, // correct answers on current question
+      scoredPlayerIds: new Set(),
+      wrongAt: new Map(),
+      winners: [], // [{user_id, username, word, points}] first per question
+      finished: false,
+    };
+    this.announceChallengeQuestion();
+    this.scheduleChallengeTimeout();
+  }
+
+  announceChallengeQuestion() {
+    const q = this.challenge?.questions[this.challenge.index];
+    if (!q) return;
+    this.notice('challenge_question',
+      `TEBAK KATA ${this.challenge.index + 1}/${this.challenge.questions.length}: ${q.clue} (${q.scrambled}) — ketik jawabannya di komen!`,
+      { challenge: this.challengeSnapshot() });
+  }
+
+  scheduleChallengeTimeout() {
+    if (this.challengeTimer) { clearTimeout(this.challengeTimer); this.challengeTimer = null; }
+    if (!this.autoAdvance || !this.challenge || this.challenge.finished) return;
+    const leftMatchMs = Math.max(0, this.challenge.questionStartMatchMs +
+      this.challenge.windowSeconds * 1000 - this.syncClock());
+    this.challengeTimer = setTimeout(() => this.expireChallengeQuestion(), leftMatchMs / this.speed);
+    this.challengeTimer.unref?.();
+  }
+
+  // Lazy expiry too, so manual-clock tests and late answers stay correct.
+  expireChallengeQuestion() {
+    const ch = this.challenge;
+    if (!ch || ch.finished || this.state !== 'CHALLENGE') return false;
+    const nowMs = this.syncClock();
+    let advanced = false;
+    while (!ch.finished &&
+        nowMs >= ch.questionStartMatchMs + ch.windowSeconds * 1000) {
+      const q = ch.questions[ch.index];
+      if (ch.correctOrder === 0) {
+        this.notice('challenge_timeout',
+          `Waktu habis! Jawabannya: ${q.word}.`, { word: q.word });
+      }
+      ch.index += 1;
+      ch.correctOrder = 0;
+      ch.questionStartMatchMs += ch.windowSeconds * 1000;
+      advanced = true;
+      if (ch.index >= ch.questions.length) { ch.finished = true; break; }
+      this.announceChallengeQuestion();
+    }
+    if (advanced) this.scheduleChallengeTimeout();
+    return advanced;
+  }
+
+  finishChallenge() {
+    const ch = this.challenge;
+    if (this.challengeTimer) { clearTimeout(this.challengeTimer); this.challengeTimer = null; }
+    if (!ch || ch.finished && !ch.winners.length) return;
+    if (ch.winners.length) {
+      const names = ch.winners.map((w) => `${w.username} (${w.word} +${w.points})`).join(', ');
+      this.notice('challenge_winners', `Pemenang TEBAK KATA: ${names}!`,
+        { winners: ch.winners });
+    }
+    ch.finished = true;
+  }
+
+  challengeSnapshot() {
+    const ch = this.challenge;
+    if (!ch) return null;
+    const q = ch.questions[Math.min(ch.index, ch.questions.length - 1)];
+    return {
+      mechanic: 'tebak_kata_kilat',
+      index: Math.min(ch.index + 1, ch.questions.length),
+      total: ch.questions.length,
+      clue: ch.finished ? null : q.clue,
+      scrambled: ch.finished ? null : q.scrambled,
+      finished: ch.finished,
+      winners: ch.winners,
+    };
+  }
+
+  challengeAnswer(user, text) {
+    if (this.state !== 'CHALLENGE' || !this.challenge) return false;
+    this.expireChallengeQuestion();
+    const ch = this.challenge;
+    if (ch.finished) return false;
+    const answer = normalizeAnswer(text);
+    if (!answer) return false;
     let player = this.players.get(user.id);
     if (!player || !player.active) { this.join(user, null); player = this.players.get(user.id); }
     if (!player || !player.active) return false;
-    player.challengePoints = Math.min(CHALLENGE_MAX_POINTS, player.challengePoints + 1);
+    const nowMs = this.syncClock();
+    const q = ch.questions[ch.index];
+    const lastWrong = ch.wrongAt.has(user.id) ? ch.wrongAt.get(user.id) : -Infinity;
+    if (nowMs - lastWrong < this.config.challenge.wrongAnswerCooldownSeconds * 1000) {
+      return false; // wrong-guess cooldown blocks all answers (anti brute-force)
+    }
+    if (answer !== q.word) {
+      ch.wrongAt.set(user.id, nowMs);
+      this.notice('challenge_wrong', `${player.username}: belum tepat, coba lagi!`,
+        { user_id: player.user_id });
+      return false;
+    }
+    if (ch.scoredPlayerIds.has(user.id)) {
+      this.notice('challenge_already_scored',
+        `${player.username} sudah dapat poin challenge ronde ini.`,
+        { user_id: player.user_id });
+      return false; // anti-spam: one scoring answer per player per round
+    }
+    const elapsed = (nowMs - ch.questionStartMatchMs) / 1000;
+    const points = pointsFor(ch.correctOrder, elapsed, ch.windowSeconds);
+    const first = ch.correctOrder === 0;
+    ch.correctOrder += 1;
+    ch.scoredPlayerIds.add(user.id);
+    player.challengePoints = Math.min(CHALLENGE_MAX_POINTS, player.challengePoints + points);
     this.addActivity(player, 'EARLY');
-    this.notice('challenge_tap', `${player.username} +1 challenge (${player.challengePoints})`,
-      { user_id: player.user_id, challenge_points: player.challengePoints });
+    if (first) {
+      ch.winners.push({
+        user_id: player.user_id, username: player.username, word: q.word, points,
+      });
+    }
+    this.notice('challenge_correct',
+      `${player.username} BENAR: ${q.word}! +${points} poin challenge`,
+      {
+        user_id: player.user_id, username: player.username, word: q.word,
+        points, first, challenge_points: player.challengePoints,
+        challenge: this.challengeSnapshot(),
+      });
     this.emitScore();
     return true;
   }
@@ -477,7 +617,7 @@ class MatchEngine {
     target.lastAttackerId = sourceUser.id;
     if (counterable) {
       target.counterWindow = {
-        untilMatchMs: this.syncClock() + COUNTER_WINDOW_SECONDS * 1000,
+        untilMatchMs: this.syncClock() + this.config.cooldowns.counterWindow * 1000,
         attackerId: sourceUser.id, prankId,
       };
     }
@@ -485,21 +625,25 @@ class MatchEngine {
 
   counterWindowFields() {
     return {
-      counter_window_seconds: COUNTER_WINDOW_SECONDS,
-      counter_window_real_seconds: round2(COUNTER_WINDOW_SECONDS / this.speed),
+      counter_window_seconds: this.config.cooldowns.counterWindow,
+      counter_window_real_seconds: round2(this.config.cooldowns.counterWindow / this.speed),
     };
   }
 
   troll(user, prankArg = null) {
-    if (this.state === 'CHALLENGE') return this.challengeTap(user);
+    if (this.state === 'CHALLENGE') {
+      this.notice('challenge_hint', 'Fase CHALLENGE: ketik jawaban TEBAK KATA di komen, bukan TROLL!',
+        { user_id: user.id });
+      return false;
+    }
     if (!BATTLE_PHASES.includes(this.state)) {
       this.notice('troll_rejected_phase', 'TROLL hanya saat battle!', { user_id: user.id });
       return false;
     }
     const nowMs = this.syncClock();
     const last = this.senderPrankAt.has(user.id) ? this.senderPrankAt.get(user.id) : -Infinity;
-    if (nowMs - last < PRANK_COOLDOWN_SECONDS * 1000) {
-      this.notice('prank_cooldown', `${user.username}: prank cooldown ${PRANK_COOLDOWN_SECONDS} dtk.`, { user_id: user.id });
+    if (nowMs - last < this.config.cooldowns.prank * 1000) {
+      this.notice('prank_cooldown', `${user.username}: prank cooldown ${this.config.cooldowns.prank} dtk.`, { user_id: user.id });
       return false;
     }
     const source = this.players.get(user.id);
@@ -513,7 +657,7 @@ class MatchEngine {
     this.emit('PLAYER_COMMAND', 'PRANK_TRIGGER', {
       prank_id: prankId, source_user_id: user.id, source_username: user.username,
       target_user_id: target.user_id, target_username: target.username,
-      duration_ms: 6000, ...this.counterWindowFields(),
+      duration_ms: (this.config.prankDurations[prankId] || 6) * 1000, ...this.counterWindowFields(),
     });
     this.emitScore();
     return true;
@@ -546,7 +690,7 @@ class MatchEngine {
       source_user_id: player.user_id, source_username: player.username,
       target_user_id: attacker ? attacker.user_id : win.attackerId,
       target_username: attacker ? attacker.username : win.attackerId,
-      duration_ms: 6000,
+      duration_ms: (this.config.prankDurations[prankId] || 6) * 1000,
     });
     this.notice('counter_success', `${player.username} COUNTER berhasil!`, { user_id: player.user_id });
     this.emitScore();
@@ -575,7 +719,7 @@ class MatchEngine {
     this.emit('PLAYER_COMMAND', 'REVENGE_TRIGGER', {
       prank_id: prankId, source_user_id: player.user_id, source_username: player.username,
       target_user_id: target.user_id, target_username: target.username,
-      duration_ms: 6000, ...this.counterWindowFields(),
+      duration_ms: (this.config.prankDurations[prankId] || 6) * 1000, ...this.counterWindowFields(),
     });
     this.emitScore();
     return true;
@@ -627,7 +771,7 @@ class MatchEngine {
     }
     const nowMs = this.syncClock();
     const key = `${user.id}:${tier}`;
-    const cooldown = GIFT_TIER_COOLDOWN_SECONDS[tier] * 1000;
+    const cooldown = this.config.cooldowns.giftTier[tier] * 1000;
     const lastGift = this.senderGiftAt.has(key) ? this.senderGiftAt.get(key) : -Infinity;
     if (nowMs - lastGift < cooldown) {
       this.notice('gift_cooldown', `${user.username}: gift tier ${tier} cooldown.`, { user_id: user.id });
@@ -641,7 +785,7 @@ class MatchEngine {
     const teamTargets = this.teamPlayers(opponentTeam);
     if (!teamTargets.length) { this.notice('no_target', 'Belum ada target gift.', { user_id: user.id }); return false; }
     this.senderGiftAt.set(key, nowMs);
-    const prankId = this.validPrank(prankArg) || GIFT_TIER_DEFAULT_PRANK[tier];
+    const prankId = this.validPrank(prankArg) || this.config.giftTierDefaultPrank[tier];
     let targets;
     if (tier >= 3) { // Major Sabotage / Ultimate Chaos: whole opponent team
       targets = teamTargets;
@@ -657,7 +801,7 @@ class MatchEngine {
       gift_label: giftLabel || `Gift tier ${tier}`,
       target_user_id: targets[0].user_id, target_username: targets[0].username,
       target_user_ids: targets.map((t) => t.user_id), target_team: opponentTeam,
-      chaos: tier === 4, duration_ms: 6000,
+      chaos: tier === 4, duration_ms: (this.config.prankDurations[prankId] || 6) * 1000,
       ...(tier < 3 ? this.counterWindowFields() : {}),
       // NOTE: deliberately no score field (docs/11 GIFT_EFFECT).
     });
@@ -668,23 +812,23 @@ class MatchEngine {
   addLikes(count) {
     const nowMs = this.syncClock();
     this.likeCurrent += Math.max(0, Math.floor(count) || 0);
-    if (this.likeCurrent >= LIKE_TARGET) {
+    if (this.likeCurrent >= this.config.likeTarget) {
       if (nowMs >= this.likeCooldownUntilMatchMs) {
         this.likeCurrent = 0; // canonical: reset after trigger
-        this.likeCooldownUntilMatchMs = nowMs + LIKE_COOLDOWN_SECONDS * 1000;
+        this.likeCooldownUntilMatchMs = nowMs + this.config.cooldowns.likeCooldown * 1000;
         const targets = this.activePlayers();
         for (const t of targets) { t.revengeReady = true; }
         this.emit('COMMUNITY', 'COMMUNITY_CHAOS', {
           trigger: 'like_meter', prank_id: 'FOAM_EXPLOSION', chaos: true,
           target_user_ids: targets.map((t) => t.user_id),
         });
-        this.notice('community_chaos', '500 LIKE! COMMUNITY CHAOS!');
+        this.notice('community_chaos', `${this.config.likeTarget} LIKE! COMMUNITY CHAOS!`);
       } else {
-        this.likeCurrent = LIKE_TARGET - 1; // hold just below trigger during cooldown
+        this.likeCurrent = this.config.likeTarget - 1; // hold just below trigger during cooldown
       }
     }
     this.emit('COMMUNITY', 'LIKE_METER', {
-      current: this.likeCurrent, target: LIKE_TARGET,
+      current: this.likeCurrent, target: this.config.likeTarget,
       cooldown_seconds_left: round2(Math.max(0, (this.likeCooldownUntilMatchMs - nowMs) / 1000 / this.speed)),
     });
     return true;

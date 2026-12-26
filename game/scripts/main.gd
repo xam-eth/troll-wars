@@ -12,6 +12,8 @@ extends Node2D
 ## Speed: TW_SPEED env or --tw-speed=N (same value as bridge TW_SPEED for
 ## smoke tests; scales effect/banner durations here, phase timing is the
 ## bridge's). Bridge URL: TW_BRIDGE_URL env or --tw-url=ws://...
+## Audio: diegetic SFX + non-diegetic music/announcer (docs/06 9.4),
+## mute tombol/key M. Challenge: TEBAK KATA KILAT panel petunjuk.
 ## Smoke: --tw-smoke [--tw-screenshot=/abs/path.png] quits 0 after a full
 ## match reaches RESULT with 12+ players, 12 pranks, counter, revenge,
 ## votes, gift tiers 1-4 and Community Chaos; prints SMOKE_OK.
@@ -47,7 +49,7 @@ const PHASE_TITLES := {
 	"RECONNECTING": "MENYAMBUNG ULANG...", "ERROR": "ERROR",
 }
 const PHASE_PROMPTS := {
-	"CHALLENGE": "Ketik TROLL secepatnya! Tap = poin challenge",
+	"CHALLENGE": "TEBAK KATA KILAT! Ketik jawaban petunjuk di komen!",
 	"JOIN": "Ketik JOIN / RED / BLUE buat masuk arena!",
 	"MATCH": "Ketik TROLL buat prank rival! Kena prank? COUNTER!",
 	"REVENGE": "Yang kena prank: ketik REVENGE buat balas dendam!",
@@ -96,6 +98,7 @@ var stat_counters := 0
 var stat_revenges := 0
 var stat_votes := 0
 var stat_chaos := 0
+var stat_challenge_correct := 0
 var winner_name := ""
 
 var world_root: Node2D
@@ -124,6 +127,37 @@ var result_title: Label
 var result_winner: Label
 var result_team: Label
 var result_lines: Label
+var challenge_panel: ColorRect
+var challenge_label: Label
+var mute_button: Button
+
+# --- Audio diegetic + non-diegetic (docs/06 9.4, bridge/src/audio.js) ---
+# Diegetic: SFX prank/kerumunan/gift/chaos dari assets/audio/*.wav hasil
+# sintesis prosedural orisinal (tools/generate-audio.py). Non-diegetic:
+# musik latar loop + announcer TTS Bahasa Indonesia (DisplayServer),
+# fallback banner bila TTS tidak tersedia. Satu suara utama per momen:
+# announcer/SFX besar men-duck musik, SFX sejenis kena cooldown.
+var sfx_streams: Dictionary = {}
+var sfx_players: Array = []
+var music_player: AudioStreamPlayer
+var music_current := ""
+var muted := false
+var sfx_last_at: Dictionary = {}
+var announcer_voice := ""
+var announcer_last_at := -99.0
+var mock_last_at := -99.0
+var last_countdown := 99
+var prev_state_name := ""
+const SFX_NAMES := ["sfx_crowd_cheer", "sfx_crowd_oooh", "sfx_gift_in",
+	"sfx_chaos", "sfx_counter_sting", "sfx_revenge_sting", "sfx_join_pop",
+	"sfx_vote_pop", "sfx_challenge_correct", "sfx_countdown_beep",
+	"sfx_phase_sting", "jingle_winner"]
+const MOCK_LINES := [
+	"Waduh, %s kena %s! Avatarnya langsung kacau!",
+	"Aduh %s, %s itu nempel banget di avatar kamu!",
+	"%s pasrah kena %s, penonton ngakak!",
+	"Baru juga santai, %s sudah kena %s!",
+]
 
 
 ## Procedural prank overlays drawn over a player sprite (no extra assets).
@@ -230,6 +264,7 @@ func _ready() -> void:
 		bridge_url = OS.get_environment("TW_BRIDGE_URL")
 	print("TW_BOOT speed=", speed, " url=", bridge_url, " smoke=", smoke_mode)
 	_build_scene()
+	_build_audio()
 	_set_state(State.CONNECTING)
 	_connect_to_bridge()
 
@@ -400,7 +435,153 @@ func _build_scene() -> void:
 	weights.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(weights)
 
+	challenge_panel = ColorRect.new()
+	challenge_panel.color = Color(0.1, 0.05, 0.3, 0.88)
+	challenge_panel.position = Vector2(40, 458)
+	challenge_panel.size = Vector2(CANVAS.x - 80, 96)
+	challenge_panel.visible = false
+	ui.add_child(challenge_panel)
+	challenge_label = _make_label("", 36, Color(1, 0.95, 0.6))
+	challenge_label.position = Vector2(60, 466)
+	challenge_label.size = Vector2(CANVAS.x - 120, 84)
+	challenge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	challenge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	challenge_label.visible = false
+	ui.add_child(challenge_label)
+	mute_button = Button.new()
+	mute_button.text = "🔊"
+	mute_button.position = Vector2(CANVAS.x - 116, 176)
+	mute_button.size = Vector2(84, 60)
+	mute_button.add_theme_font_size_override("font_size", 34)
+	mute_button.pressed.connect(_toggle_mute)
+	ui.add_child(mute_button)
+
 	_build_result_overlay(ui)
+
+
+func _build_audio() -> void:
+	for prank_id in PRANK_DURATIONS.keys():
+		_load_sfx("sfx_prank_" + str(prank_id).to_lower())
+	for sfx_name in SFX_NAMES:
+		_load_sfx(sfx_name)
+	for i in range(10): # pool SFX, satu suara utama per momen dijaga cooldown
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		sfx_players.append(player)
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = -16.0
+	add_child(music_player)
+	# Announcer TTS Bahasa Indonesia bila tersedia; headless/smoke = banner.
+	if not smoke_mode:
+		var voices := DisplayServer.tts_get_voices_for_language("id")
+		if voices.size() > 0:
+			announcer_voice = voices[0]
+	print("TW_AUDIO sfx=", sfx_streams.size(), " tts_id=", announcer_voice != "")
+
+
+func _load_sfx(sfx_name: String) -> void:
+	var path := "res://assets/audio/" + sfx_name + ".wav"
+	if ResourceLoader.exists(path):
+		sfx_streams[sfx_name] = load(path)
+	else:
+		push_warning("audio missing: " + path)
+
+
+func _play_sfx(sfx_name: String, volume_db: float = -4.0, duck: bool = false) -> void:
+	if muted or not sfx_streams.has(sfx_name):
+		return
+	if elapsed - float(sfx_last_at.get(sfx_name, -99.0)) < 0.35:
+		return # cooldown SFX sejenis, anti tumpuk
+	sfx_last_at[sfx_name] = elapsed
+	for player_v in sfx_players:
+		var player: AudioStreamPlayer = player_v
+		if not player.playing:
+			player.stream = sfx_streams[sfx_name]
+			player.volume_db = volume_db
+			player.pitch_scale = randf_range(0.96, 1.05)
+			player.play()
+			break
+	if duck:
+		_duck_music(1.4)
+
+
+func _duck_music(seconds: float) -> void:
+	if music_player == null or not music_player.playing:
+		return
+	var tween := create_tween()
+	tween.tween_property(music_player, "volume_db", -30.0, 0.12)
+	tween.tween_interval(seconds)
+	tween.tween_property(music_player, "volume_db", -16.0, 0.5)
+
+
+func _set_music(track: String) -> void:
+	if music_current == track or music_player == null:
+		return
+	music_current = track
+	var path := "res://assets/audio/" + track + ".wav"
+	if not ResourceLoader.exists(path):
+		push_warning("music missing: " + path)
+		return
+	var stream: AudioStream = load(path).duplicate()
+	if stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+	music_player.stream = stream
+	music_player.volume_db = -16.0
+	if not muted:
+		music_player.play()
+
+
+func _announce(text: String, priority: int = 0) -> void:
+	# Announcer non-diegetic santai; rate-limit agar tidak bertumpuk.
+	# Prioritas 2 (fase/pemenang) selalu lewat, 0 (ejekan) paling mudah drop.
+	if muted or text == "":
+		return
+	var gap := 0.8 if priority >= 2 else (2.5 if priority == 1 else 6.0)
+	if elapsed - announcer_last_at < gap:
+		return
+	announcer_last_at = elapsed
+	_duck_music(2.2)
+	if announcer_voice != "" and not smoke_mode:
+		if DisplayServer.tts_is_speaking() and priority < 2:
+			return
+		DisplayServer.tts_speak(text, announcer_voice, 80, 1.05, 1.08)
+	# Tanpa TTS: banner yang sudah tampil adalah fallback-nya.
+
+
+func _toggle_mute() -> void:
+	muted = not muted
+	AudioServer.set_bus_mute(0, muted)
+	if mute_button != null:
+		mute_button.text = "🔇" if muted else "🔊"
+	if muted:
+		DisplayServer.tts_stop()
+	elif music_player != null and not music_player.playing and music_current != "":
+		music_player.play()
+	print("TW_MUTE ", muted)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).keycode == KEY_M:
+			_toggle_mute()
+
+
+func _update_challenge_panel(challenge: Dictionary) -> void:
+	if challenge.is_empty() or bool(challenge.get("finished", false)):
+		challenge_panel.visible = false
+		challenge_label.visible = false
+		return
+	var scrambled := str(challenge.get("scrambled", ""))
+	var spaced := " ".join(scrambled.split(""))
+	challenge_label.text = "TEBAK KATA %d/%d: %s\nHuruf: %s — ketik jawabannya!" % [
+		int(challenge.get("index", 1)), int(challenge.get("total", 3)),
+		str(challenge.get("clue", "")), spaced]
+	if banner_timer <= 0.0:
+		challenge_panel.visible = true
+		challenge_label.visible = true
 
 
 func _build_result_overlay(ui: CanvasLayer) -> void:
@@ -509,6 +690,16 @@ func _process(delta: float) -> void:
 		if banner_timer <= 0.0:
 			banner_panel.visible = false
 			banner_label.visible = false
+			if state == State.CHALLENGE and challenge_label.text != "":
+				challenge_panel.visible = true
+				challenge_label.visible = true
+	# Countdown non-diegetic 3-2-1 (beep), hanya kecepatan normal.
+	if server_speed <= 3.0 and timer_left > 0.0:
+		var match_left := timer_left * server_speed
+		var ceil_left := int(ceil(match_left))
+		if ceil_left <= 3 and ceil_left >= 1 and ceil_left != last_countdown:
+			last_countdown = ceil_left
+			_play_sfx("sfx_countdown_beep", -8.0)
 	if shake_time > 0.0:
 		shake_time -= delta
 		var amp := 16.0 * clampf(shake_time, 0.0, 1.0)
@@ -580,10 +771,12 @@ func _check_smoke(delta: float) -> bool:
 			if smoke_mode:
 				var ok := (players.size() >= 12 and stat_pranks.size() >= 12 and
 					stat_gift_tiers.size() >= 4 and stat_counters >= 1 and
-					stat_revenges >= 1 and stat_votes >= 5 and stat_chaos >= 1 and winner_name != "")
-				var summary := "players=%d pranks=%d gift_tiers=%d counters=%d revenges=%d votes=%d chaos=%d winner=%s" % [
+					stat_revenges >= 1 and stat_votes >= 5 and stat_chaos >= 1 and
+					stat_challenge_correct >= 3 and winner_name != "")
+				var summary := "players=%d pranks=%d gift_tiers=%d counters=%d revenges=%d votes=%d chaos=%d challenge=%d winner=%s" % [
 					players.size(), stat_pranks.size(), stat_gift_tiers.size(),
-					stat_counters, stat_revenges, stat_votes, stat_chaos, winner_name]
+					stat_counters, stat_revenges, stat_votes, stat_chaos,
+					stat_challenge_correct, winner_name]
 				print(("SMOKE_OK " if ok else "SMOKE_FAIL ") + summary)
 				print("TW_SMOKE_" + ("OK " if ok else "FAIL ") + summary)
 				get_tree().quit(0 if ok else 1)
@@ -664,6 +857,9 @@ func _handle_text(text: String) -> void:
 		"COMMUNITY_CHAOS":
 			stat_chaos += 1
 			_show_banner("COMMUNITY CHAOS! Semua kena busa!")
+			_play_sfx("sfx_chaos", -3.0, true)
+			_play_sfx("sfx_crowd_cheer", -7.0)
+			_announce("Community chaos! Semua kena prank sekaligus!", 2)
 			confetti.restart()
 			shake_time = maxf(shake_time, 0.5)
 			for uid in payload.get("target_user_ids", []):
@@ -729,6 +925,12 @@ func _on_match_state(payload: Dictionary) -> void:
 	if payload.has("like"):
 		var like: Dictionary = payload["like"]
 		_on_like_meter({"current": int(like.get("current", 0)), "target": int(like.get("target", 500))})
+	if payload.has("challenge") and typeof(payload["challenge"]) == TYPE_DICTIONARY:
+		_update_challenge_panel(payload["challenge"])
+	if state_name != prev_state_name:
+		prev_state_name = state_name
+		last_countdown = 99
+		_on_phase_audio(state_name)
 	if State.keys().has(state_name):
 		_set_state(State[state_name])
 	if state_name == "CHALLENGE":
@@ -745,6 +947,28 @@ func _on_match_state(payload: Dictionary) -> void:
 		_clear_all_effects()
 
 
+func _on_phase_audio(state_name: String) -> void:
+	_set_music("music_chaos_loop" if state_name == "FINAL_CHAOS" else "music_party_loop")
+	match state_name:
+		"CHALLENGE":
+			_play_sfx("sfx_phase_sting", -6.0, true)
+			_announce("Ronde baru! Tebak kata kilat, ketik jawaban petunjuk di komen!", 2)
+		"JOIN":
+			_play_sfx("sfx_phase_sting", -6.0)
+			_announce("Komen JOIN buat masuk arena!", 1)
+		"MATCH":
+			_play_sfx("sfx_crowd_cheer", -6.0, true)
+			_announce("Troll battle dimulai! Rival sudah terkunci!", 2)
+		"REVENGE":
+			_play_sfx("sfx_revenge_sting", -5.0, true)
+			_announce("Fase revenge! Yang kena troll, balas sekarang!", 2)
+		"FINAL_CHAOS":
+			_play_sfx("sfx_chaos", -4.0, true)
+			_announce("Final chaos! Semua boleh kacau!", 2)
+		"RESULT":
+			pass # jingle + announcer pemenang di _on_result
+
+
 func _on_player_join(payload: Dictionary) -> void:
 	var uid := str(payload.get("user_id", ""))
 	if uid == "":
@@ -754,6 +978,7 @@ func _on_player_join(payload: Dictionary) -> void:
 		_show_banner("%s antre ronde berikut (%d antre)" % [str(payload.get("username", uid)), queued_count])
 		return
 	stat_joins += 1
+	_play_sfx("sfx_join_pop", -12.0)
 	if players.has(uid):
 		players[uid]["slot"] = int(payload.get("slot", players[uid]["slot"]))
 		_layout_players()
@@ -915,6 +1140,18 @@ func _on_prank(payload: Dictionary, kind: String) -> void:
 		_show_banner("REVENGE! %s balas ke %s: %s!" % [src_name, target_name, _prank_label(prank_id)])
 		if players.has(src):
 			players[src]["revenge_ready"] = false
+	_play_sfx("sfx_prank_" + prank_id.to_lower(), -5.0, kind != "troll")
+	if kind == "counter":
+		_play_sfx("sfx_counter_sting", -5.0, true)
+		_play_sfx("sfx_crowd_oooh", -9.0)
+		_announce("%s counter berhasil! Balik kena deh!" % src_name, 1)
+	elif kind == "revenge":
+		_play_sfx("sfx_revenge_sting", -5.0, true)
+		_play_sfx("sfx_crowd_oooh", -9.0)
+		_announce("Revenge! %s membalas ke %s!" % [src_name, target_name], 1)
+	elif elapsed - mock_last_at >= 7.0:
+		mock_last_at = elapsed
+		_announce(MOCK_LINES[randi() % MOCK_LINES.size()] % [target_name, _prank_label(prank_id).to_lower()], 0)
 	_apply_prank(target, prank_id)
 	if payload.has("counter_window_real_seconds") and players.has(target):
 		players[target]["counter_until"] = elapsed + float(payload["counter_window_real_seconds"])
@@ -935,6 +1172,11 @@ func _on_gift(payload: Dictionary) -> void:
 		players[str(targets[0])]["counter_until"] = elapsed + float(payload["counter_window_real_seconds"])
 		players[str(targets[0])]["revenge_ready"] = true
 	var src_name := str(payload.get("source_username", "?"))
+	_play_sfx("sfx_gift_in", -5.0, tier >= 3)
+	if tier >= 3:
+		_play_sfx("sfx_chaos", -5.0, true)
+		_play_sfx("sfx_crowd_cheer", -8.0)
+	_announce("Gift tier %d dari %s! %s meluncur!" % [tier, src_name, _prank_label(prank_id).to_lower()], 1)
 	match tier:
 		1:
 			_show_banner("GIFT T1 %s: %s ke %s!" % [src_name, _prank_label(prank_id), str(payload.get("target_username", ""))])
@@ -976,6 +1218,7 @@ func _clear_all_effects() -> void:
 
 
 func _on_vote(payload: Dictionary) -> void:
+	_play_sfx("sfx_vote_pop", -14.0)
 	var target := str(payload.get("target_user_id", ""))
 	if players.has(target):
 		players[target]["votes"] = int(payload.get("target_votes", players[target]["votes"] + 1))
@@ -1061,6 +1304,9 @@ func _on_result(payload: Dictionary) -> void:
 	result_team.visible = true
 	result_lines.visible = true
 	confetti.restart()
+	_play_sfx("jingle_winner", -4.0, true)
+	_play_sfx("sfx_crowd_cheer", -6.0)
+	_announce("Juara ronde ini %s! Selamat, avatar kamu paling jahil!" % winner_name, 2)
 	_show_banner("JUARA: %s!" % winner_name)
 
 
@@ -1076,11 +1322,26 @@ func _on_notice(payload: Dictionary) -> void:
 	var notice := str(payload.get("notice", ""))
 	var message := str(payload.get("message", ""))
 	match notice:
-		"challenge_tap":
+		"challenge_question":
+			if typeof(payload.get("challenge")) == TYPE_DICTIONARY:
+				_update_challenge_panel(payload["challenge"])
+			_play_sfx("sfx_phase_sting", -9.0)
+			if message != "":
+				_announce(message, 1)
+		"challenge_correct":
+			stat_challenge_correct += 1
+			_play_sfx("sfx_challenge_correct", -5.0, true)
 			var uid := str(payload.get("user_id", ""))
 			if players.has(uid):
-				_float_text(players[uid]["base_pos"] + Vector2(0, -110), "+1",
-					Color(0.6, 1, 0.6))
+				_float_text(players[uid]["base_pos"] + Vector2(0, -110),
+					"+%d" % int(payload.get("points", 0)), Color(0.6, 1, 0.6))
+			if message != "":
+				_show_banner(message)
+				_announce(message, 1)
+		"challenge_winners", "challenge_timeout":
+			if message != "":
+				_show_banner(message)
+				_announce(message, 2 if notice == "challenge_winners" else 1)
 		"player_joined", "rivalry_paired":
 			pass # PLAYER_JOIN / MATCH banner already covers it
 		"counter_success":
@@ -1100,6 +1361,8 @@ func _on_like_meter(payload: Dictionary) -> void:
 func _show_banner(text: String) -> void:
 	if text == "":
 		return
+	challenge_panel.visible = false
+	challenge_label.visible = false
 	banner_label.text = text
 	banner_panel.visible = true
 	banner_label.visible = true

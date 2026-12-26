@@ -35,11 +35,19 @@ cooldown kanonis, gift tier 1–4 (T1–2 satu target, T3–4 tim lawan),
 like meter 500 → Community Chaos. Godot me-render dari event protokol 1.0;
 payload hanya bertambah field (mis. `MATCH_STATE` membawa snapshot roster/
 rivalry/`seconds_left`, `SCORE_UPDATE`/`RESULT` kini juga Bridge→Godot).
-Challenge saat ini placeholder tap race: TROLL di fase CHALLENGE = +1 poin
-challenge (maks 20), belum desain final.
+Challenge final **TEBAK KATA KILAT** (`src/challenge.js`): 3 petunjuk +
+huruf acak per ronde, penonton mengetik kata jawaban langsung di komen;
+benar pertama per soal 6–10 poin (kecepatan+ketepatan), berikutnya 5/3/2,
+maks 10/ronde, satu jawaban berpoin per pemain per ronde + cooldown
+tebakan salah (anti-spam), menjawab sekaligus auto-join. Nilai tunable
+dibaca dari `../config/*.json` oleh `src/config.js` (fase, cooldown,
+bobot skor, like meter, maks pemain, gift tier mapping) dengan fallback
+konstanta kanonis per-field bila file rusak/hilang; mapping gift hanya
+jalan bila `enabled:true` + gift_id nyata (placeholder UNVERIFIED tidak
+pernah jalan). Pemetaan audio diegetic/non-diegetic: `src/audio.js`.
 
 Mode simulator memainkan SATU MATCH PENUH terjadwal dalam detik-match
-(sinkron fase di speed berapa pun): 6 join awal + tap race, 8 join lagi
+(sinkron fase di speed berapa pun): 6 join awal + TEBAK KATA (TOMAT/BADUT/BUSA), 8 join lagi
 (14 pemain 7v7), 12 prank beruntun ke rival masing-masing, counter
 berhasil + gagal, vote + revote, gift tier 1–4, revenge 3x, like sampai
 Community Chaos, RESULT, lalu ronde 2. Perintah chat juga menerima prank
@@ -59,12 +67,12 @@ Flag/env: `--simulate`, `--no-tikfinity`, `TW_BRIDGE_HOST`,
 `TW_BRIDGE_PORT` (default 8765), `TW_TIKFINITY_URL`, `TW_LOG_LEVEL`,
 `TW_SPEED` (pengali kecepatan match; 20 = match 6,5 dtk buat smoke test),
 `TW_SIM_SPEED` (kecepatan simulator, default ikut `TW_SPEED`; samakan
-keduanya agar script dan fase tetap sinkron).
+keduanya agar script dan fase tetap sinkron), `TW_CONFIG_DIR`.
 Log terstruktur satu baris JSON per catatan.
 
 Smoke end-to-end: `TW_SPEED=20 TW_SIM_SPEED=20 npm run simulate`, lalu
 `TW_SPEED=20 Godot --headless --path ../game -- --tw-smoke` →
-`SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1`.
+`# SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1 challenge=5 winner=BestiMerah.
 
 ## Struktur
 
@@ -74,6 +82,9 @@ src/bridge.js      perakitan queue+server+pipeline+tikfinity
 src/server.js      server WebSocket Godot: HELLO/WELCOME, PING/PONG, 1 sesi
 src/queue.js       antrean prioritas maks 500, TTL 30 dtk, dedup event_id
 src/match.js       MatchEngine: SUMBER KEBENARAN state/skor/voting/counter/revenge
+src/config.js      config loader config/*.json + fallback kanonis
+src/challenge.js   TEBAK KATA KILAT: bank kata, poin, anti-spam
+src/audio.js       pemetaan audio diegetic vs non-diegetic
 src/pipeline.js    parse perintah chat/gift/like -> aksi MatchEngine
 src/normalizer.js  TikFinity -> event ternormalisasi (UNVERIFIED, defensif)
 src/tikfinity.js   klien TikFinity, reconnect exponential backoff

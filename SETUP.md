@@ -30,8 +30,8 @@ cd troll-wars
 powershell -ExecutionPolicy Bypass -File tools\decode-assets.ps1
 ```
 
-Langkah decode wajib sekali: 38 file gambar (arena, sprite orisinal + Avengers, sheet) tersimpan di
-repo sebagai `assets-b64/*.b64` karena jalur push Muse menolak biner;
+Langkah decode wajib sekali: 38 file gambar (arena, sprite orisinal + Avengers, sheet) + 26 file
+audio `.wav` Godot tersimpan di repo sebagai `assets-b64/*.b64` karena jalur push Muse menolak biner;
 script di atas mengembalikannya ke path asli (`game/assets/`,
 `prototype/assets/`). Sesudah itu folder `assets-b64` boleh dihapus.
 
@@ -97,16 +97,17 @@ cd bridge
 npm test
 ```
 
-Menjalankan `node --test "../tests/*.test.js"` (handshake, queue
-prioritas/TTL/dedup, normalizer event malformed). Hasil yang diharapkan:
-**12/12 hijau**. Test tidak butuh TikFinity maupun Godot.
+Menjalankan `node --test "../tests/*.test.js"` (handshake, queue,
+normalizer, match/skor/voting, config loader, challenge TEBAK KATA,
+pemetaan audio). Hasil yang diharapkan: **33/33 hijau**. Test tidak
+butuh TikFinity maupun Godot.
 
 Validasi Godot tanpa editor (opsional, bridge simulator harus jalan):
 
 ```powershell
 Godot_v4.4-stable_win64.exe --headless --path game --import
 Godot_v4.4-stable_win64.exe --headless --path game -- --tw-smoke
-# hasil: TW_SMOKE_OK state=IDLE joins=6 gifts=4 players=6
+# hasil: SMOKE_OK players=14 pranks=12 gift_tiers=4 counters=4 revenges=3 votes=14 chaos=1 challenge=5 winner=BestiMerah
 ```
 
 ## 5. Mode TikFinity (LIVE nyata — BELUM terverifikasi)
@@ -130,7 +131,18 @@ langsung bekerja sebelum fixture aktual direkam dan schema dikunci.
 
 Konfigurasi bridge lewat flag/env: `--simulate`, `--no-tikfinity`,
 `TW_BRIDGE_HOST`, `TW_BRIDGE_PORT` (default 8765), `TW_TIKFINITY_URL`,
-`TW_LOG_LEVEL`. Log terstruktur satu baris JSON per catatan.
+`TW_LOG_LEVEL`, `TW_CONFIG_DIR` (default folder `config/` repo).
+Nilai game dibaca dari `config/*.json` (fase, cooldown, bobot skor, like
+meter, maks pemain, gift tier); file rusak/hilang jatuh ke konstanta
+kanonis + log peringatan, bridge tidak crash. Log terstruktur satu baris
+JSON per catatan.
+
+Audio: Godot memutar `game/assets/audio/*.wav` (sintesis prosedural
+orisinal, regenerate: `python3 tools/generate-audio.py`), musik latar
+loop + announcer TTS Bahasa Indonesia bila suara `id` tersedia di
+Windows (fallback banner). Mute: tombol 🔊/🔇 di layar atau key `M`.
+Prototype web mensintesis audio yang sama via WebAudio sesudah klik
+pertama; announcer memakai `speechSynthesis` id-ID bila tersedia.
 
 ## 6. Port yang dipakai
 

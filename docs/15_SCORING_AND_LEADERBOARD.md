@@ -118,8 +118,14 @@ score_total = 0.30 * score_challenge
 
 ### 5.2 Komponen Challenge (30%)
 
-Fase `CHALLENGE` berlangsung 15 detik. Bentuk challenge persisnya milik
-dokumen sistem challenge; dokumen ini hanya menetapkan kontrak skornya:
+Fase `CHALLENGE` berlangsung 15 detik. Bentuk finalnya (26 Des 2026,
+menggantikan tap-race placeholder): **TEBAK KATA KILAT** — 3 petunjuk +
+huruf acak tampil bergantian (jendela 5 detik/soal), penonton mengetik
+kata jawaban langsung di komen TikTok. Benar pertama per soal 6–10 poin
+(bonus kecepatan), berikutnya 5/3/2; satu jawaban berpoin per pemain per
+ronde dan cooldown tebakan salah sebagai anti-spam; menjawab sekaligus
+auto-join arena. Maksimum 10 poin/ronde. Implementasi:
+`bridge/src/challenge.js`. Kontrak skornya:
 
 - Sistem challenge melaporkan per pemain `challenge_points_earned` dan
   `challenge_points_max` untuk match itu.

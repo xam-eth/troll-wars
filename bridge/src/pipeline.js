@@ -4,6 +4,7 @@
 // this file only parses chat commands and routes gift/like events.
 // Chat commands (case-insensitive, optional "!"): JOIN, RED, BLUE,
 // TROLL [PRANK_ID], COUNTER [PRANK_ID], REVENGE [PRANK_ID], VOTE <username>.
+// During CHALLENGE, a plain chat word is a TEBAK KATA KILAT answer.
 // The optional PRANK_ID is an additive extension; plain TROLL still works
 // and picks the next prank in rotation.
 const { MatchEngine } = require('./match');
@@ -21,7 +22,7 @@ function parseCommand(text) {
 }
 
 class Pipeline {
-  constructor({ server, logger, speed = 1 }) {
+  constructor({ server, logger, speed = 1, config }) {
     this.server = server;
     this.logger = logger;
     this.engine = new MatchEngine({
@@ -34,7 +35,9 @@ class Pipeline {
       },
       logger,
       speed,
+      config,
     });
+    this.config = this.engine.config;
   }
 
   get players() { return this.engine.players; }
@@ -59,7 +62,13 @@ class Pipeline {
 
   handleChat(event) {
     const parsed = parseCommand(event.data.text);
-    if (!parsed) return false; // ordinary chat: no protocol event
+    if (!parsed) {
+      // TEBAK KATA KILAT: plain word in CHALLENGE = challenge answer.
+      if (this.engine.state === 'CHALLENGE') {
+        return this.engine.challengeAnswer(event.user, event.data.text);
+      }
+      return false; // ordinary chat: no protocol event
+    }
     const user = event.user;
     switch (parsed.command) {
       case 'JOIN': return this.engine.join(user, null);
@@ -77,14 +86,22 @@ class Pipeline {
   // (docs/13 unknown_gift_behavior). Simulator gifts carry an explicit tier
   // (and optionally an explicit prank). Gift NEVER adds win score.
   handleGift(event) {
-    const tier = event.data.simulated_tier;
+    let tier = event.data.simulated_tier;
+    let mappedPrank = null;
+    if (!tier && event.data.gift_key) {
+      // Real gift: only enabled+verified config mappings fire (placeholder
+      // UNVERIFIED_GIFT_ID entries are filtered out by the config loader).
+      const mapping = (this.config.giftMappings || [])
+        .find((m) => m.gift_id === event.data.gift_key);
+      if (mapping) { tier = mapping.tier; mappedPrank = mapping.prank_id; }
+    }
     if (!tier || tier < 1 || tier > 4) {
       this.logger?.info('gift_unknown_ignored', { gift_key: event.data.gift_key || null, unverified: true });
       return false;
     }
     return this.engine.gift(event.user, {
       tier,
-      prankArg: event.data.simulated_prank || null,
+      prankArg: event.data.simulated_prank || mappedPrank || null,
       giftLabel: event.data.gift_label || `Simulated tier ${tier} gift`,
     });
   }

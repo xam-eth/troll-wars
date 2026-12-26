@@ -4,6 +4,7 @@
 //   node src/index.js --simulate           also play simulator events when Godot connects
 //   node src/index.js --simulate --no-tikfinity
 // Env: TW_BRIDGE_HOST, TW_BRIDGE_PORT, TW_TIKFINITY_URL, TW_LOG_LEVEL (docs/09 4),
+// TW_CONFIG_DIR (default ../../config; config/*.json, canonical fallback),
 // TW_SPEED (match speed multiplier, smoke tests), TW_SIM_SPEED (simulator,
 // defaults to TW_SPEED; keep both equal so script and phases stay in sync).
 const { createBridge } = require('./bridge');
@@ -32,7 +33,7 @@ async function main() {
     simulate,
     tikfinity,
     tikfinityUrl: process.env.TW_TIKFINITY_URL || undefined,
-    speed, simSpeed,
+    speed, simSpeed, configDir: process.env.TW_CONFIG_DIR || undefined,
   });
   await bridge.start();
   logger.info('bridge_ready', {

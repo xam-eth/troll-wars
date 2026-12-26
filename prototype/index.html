@@ -55,6 +55,14 @@
   #panel button:active{transform:scale(.94)}
   #panel .gift{background:linear-gradient(135deg,#f59e0b,#db2777)}
   body.live #panel{display:none}
+  #challengeBox{top:41.5cqw;display:none;justify-content:center;padding:0 4cqw}
+  #challengeInner{background:rgba(24,8,64,.92);border:2px solid #a78bfa;color:#fff;
+    font-size:3.6cqw;font-weight:800;border-radius:4.5cqw;padding:1.7cqw 4.5cqw;
+    text-align:center;line-height:1.35;max-width:100%}
+  #challengeInner .letters{color:#ffd60a;font-size:4.6cqw;letter-spacing:2px}
+  #btnMute{position:absolute;bottom:2.5cqw;right:3.5cqw;z-index:10;border:2px solid rgba(255,255,255,.6);
+    background:rgba(20,8,54,.88);color:#fff;border-radius:99px;width:11cqw;height:11cqw;
+    font-size:5cqw;cursor:pointer}
 </style>
 </head>
 <body>
@@ -76,6 +84,8 @@
   </div>
 
   <div class="hud" id="banner"><div id="bannerInner"></div></div>
+  <div class="hud" id="challengeBox"><div id="challengeInner"></div></div>
+  <button id="btnMute" title="Mute / unmute audio">🔊</button>
 
   <div id="result"><div id="resultCard">
     <h2>🏆 HASIL</h2><div class="win" id="winText"></div><div id="formula"></div><div id="board"></div>
@@ -87,6 +97,7 @@
     <button id="btnCounter">🛡️ COUNTER</button>
     <button id="btnRevenge">🔥 REVENGE</button>
     <button id="btnVote">🗳️ VOTE</button>
+    <button id="btnAnswer">🎯 JAWAB</button>
     <button id="btnLike">❤️ LIKE ×100</button>
     <button class="gift" data-tier="1">🎁 T1</button>
     <button class="gift" data-tier="2">🎁 T2</button>
@@ -116,7 +127,7 @@ const charOffset=Math.floor(Math.random()*4);
 
 /* ---------- konstanta kanonis ---------- */
 const PHASES=[
-  {id:'CHALLENGE',label:'CHALLENGE',sec:15,hint:'challenge berjalan — kumpulkan poin challenge! 🎯'},
+  {id:'CHALLENGE',label:'CHALLENGE',sec:15,hint:'TEBAK KATA KILAT! ketik jawaban petunjuk di komen 🎯'},
   {id:'JOIN',label:'JOIN!',sec:15,hint:'komen JOIN — avatar kamu masuk arena!'},
   {id:'MATCH',label:'TROLL BATTLE',sec:45,hint:'komen TROLL / VOTE nama pemain favoritmu 🗳️'},
   {id:'REVENGE',label:'REVENGE!',sec:30,hint:'yang kena troll, balas sekarang! 🔥'},
@@ -128,7 +139,20 @@ const SPEED=3; // demo dipercepat x3, label fase tetap benar
    Challenge Success 30% + Viewer Voting 30% + Counter Success 25% + Gameplay Activity 15%.
    Gift BUKAN input skor: gift hanya efek/intervensi komedi, tidak menambah skor kemenangan. */
 const WEIGHTS={challenge:.30,voting:.30,counter:.25,activity:.15};
-const CHALLENGE_MAX=10;      // poin challenge maksimum per ronde
+const CHALLENGE_MAX=10;      // poin challenge maksimum per ronde (TEBAK KATA KILAT)
+const CHALLENGE_BANK=[ /* bank kata sama dengan bridge/src/challenge.js */
+  {word:'TOMAT',clue:'Merah, bulat, dilempar jadi hujan di arena ini'},
+  {word:'BADUT',clue:'Hidung merah, wig warna-warni, bikin ketawa'},
+  {word:'BUSA',clue:'Putih bergelembung, keluar dari meriam'},
+  {word:'JARING',clue:'Lengket, menangkap pemain sampai susah gerak'},
+  {word:'ANGIN',clue:'Tidak terlihat, tapi bisa mendorong avatar'},
+  {word:'LANTAI',clue:'Diinjak tiap hari, kalau licin bikin tergelincir'},
+  {word:'JOGET',clue:'Gerak badan ikut musik, yang konyol makin lucu'},
+  {word:'GRAVITASI',clue:'Bikin semua jatuh ke bawah, di sini bisa terbalik'},
+  {word:'KEPALA',clue:'Di atas leher, bisa membesar kena prank'},
+  {word:'RIVAL',clue:'Lawan pribadi yang harus kamu kerjai'},
+  {word:'VOTE',clue:'Ketik ini plus nama pemain buat dukung jagoanmu'},
+  {word:'CHAOS',clue:'Kekacauan total, semua kena prank sekaligus'}];
 const VOTE_DENOM_MIN=3;      // penyebut voting minimum: max(vote tertinggi, 3)
 const ACTIVITY_MAX=11;       // poin activity maksimum (batas per fase di bawah)
 const ACTIVITY_CAPS={early:1,MATCH:4,REVENGE:3,FINAL_CHAOS:2,vote:1}; // total 11
@@ -177,7 +201,7 @@ function join(name,challengeEligible){
     skin:rand(SKIN),hair:rand(HAIR),face:'happy',faceUntil:0,
     effects:{},vx:0,vy:0,rot:0,bob:Math.random()*7,rivalId:null,lastAttackerId:null,born:Date.now()};
   addActivity(p,'early'); // join tepat waktu = activity (maks 1 dari CHALLENGE+JOIN)
-  players.push(p);pairRivals();refreshScore();
+  players.push(p);pairRivals();refreshScore();sfx('join');
   burst(p.x,p.y-40,team==='red'?'#ff4757':'#38bdf8',16);
   return p;
 }
@@ -199,16 +223,144 @@ function burst(x,y,color,n=14){
 }
 function floater(x,y,txt,color){floaters.push({x,y,txt,color,life:55})}
 
-/* ---------- suara (mati sampai interaksi) ---------- */
-let audio=null;
-function beep(f=660,d=.12){
-  if(!audio)return;
-  try{const o=audio.createOscillator(),g=audio.createGain();
-    o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.12,audio.currentTime);
-    g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);
-    o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d);}catch(e){}
+/* ---------- audio diegetic + non-diegetic (sintesis prosedural orisinal) ----------
+   Diegetic (di dalam arena): SFX 12 prank, sorak penonton, gift masuk,
+   chaos, counter/revenge sting, pop join/vote/challenge.
+   Non-diegetic (khusus siaran): musik latar party-game loop, announcer
+   Bahasa Indonesia santai (speechSynthesis id-ID, fallback banner),
+   beep countdown, jingle pemenang. Semua WebAudio, tanpa file berhak cipta.
+   Satu suara utama per momen: announcer/SFX besar men-duck musik,
+   SFX sejenis kena cooldown, announcer rate-limit. Mulai sesudah interaksi
+   pertama (kebijakan autoplay browser). */
+let audio=null,masterGain=null,musicGain=null,muted=false,musicTimer=null,musicStep=0;
+const sfxLast={};
+function initAudio(){
+  if(audio){if(audio.state==='suspended')audio.resume();return}
+  try{
+    audio=new(window.AudioContext||window.webkitAudioContext)();
+    masterGain=audio.createGain();masterGain.gain.value=muted?0:1;
+    masterGain.connect(audio.destination);
+    musicGain=audio.createGain();musicGain.gain.value=.16;musicGain.connect(masterGain);
+    startMusic();
+  }catch(e){}
 }
-document.addEventListener('pointerdown',()=>{if(!audio){try{audio=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true});
+document.addEventListener('pointerdown',initAudio);
+function duckMusic(sec=1.6){
+  if(!audio||!musicGain)return;
+  const t=audio.currentTime;
+  musicGain.gain.cancelScheduledValues(t);
+  musicGain.gain.setTargetAtTime(.04,t,.05);
+  musicGain.gain.setTargetAtTime(.16,t+sec,.4);
+}
+function tone(f0,f1,dur,type='triangle',vol=.25,when=0,dest){
+  if(!audio)return;
+  const t=audio.currentTime+when,o=audio.createOscillator(),g=audio.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(dest||masterGain);o.start(t);o.stop(t+dur+.02);
+}
+function noiseBurst(dur,vol=.3,filterFreq=800,when=0,type='lowpass'){
+  if(!audio)return;
+  const t=audio.currentTime+when,len=Math.max(1,audio.sampleRate*dur);
+  const buf=audio.createBuffer(1,len,audio.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=audio.createBufferSource();src.buffer=buf;
+  const f=audio.createBiquadFilter();f.type=type;f.frequency.value=filterFreq;
+  const g=audio.createGain();g.gain.value=vol;
+  src.connect(f).connect(g).connect(masterGain);src.start(t);
+}
+function crowd(vol=.18,dur=.9){ /* sorak penonton arena (diegetic) */
+  noiseBurst(dur,vol,900,0,'bandpass');
+  for(let i=0;i<7;i++)tone(420+Math.random()*520,600+Math.random()*500,.3,'triangle',.035,Math.random()*.35);
+}
+/* SFX diegetic per prank — pemetaan sama dengan bridge/src/audio.js */
+const PRANK_SFX={
+  GIANT_HEAD:()=>{tone(180,720,.5,'sine',.4);tone(720,520,.3,'sine',.22,.42)},      // boing
+  TINY_BODY:()=>tone(900,240,.42,'triangle',.35),                                     // ciut
+  CLOWN_TRANSFORM:()=>{tone(466,466,.2,'square',.2);tone(466,466,.3,'square',.2,.25)},// klakson badut
+  SLIPPERY_FLOOR:()=>{tone(1400,500,.55,'sine',.28);noiseBurst(.5,.1,2400)},          // tergelincir
+  TOMATO_RAIN:()=>{noiseBurst(.45,.5,320);tone(110,55,.32,'sine',.45);noiseBurst(.3,.32,320,.16)}, // splat
+  FOAM_EXPLOSION:()=>{noiseBurst(.75,.5,1400);tone(90,45,.55,'sine',.5)},             // meriam busa
+  STICKY_NET:()=>{tone(320,140,.45,'triangle',.35);tone(140,260,.3,'triangle',.25,.32)}, // jaring lengket
+  WIND_BLAST:()=>noiseBurst(.85,.42,700,0,'bandpass'),                                // angin
+  GRAVITY_FLIP:()=>{tone(220,1100,.45,'sine',.32);tone(1100,180,.45,'sine',.32,.45)}, // whoosh gravitasi
+  FUNNY_FACE:()=>{tone(392,392,.16,'sawtooth',.14);tone(370,370,.16,'sawtooth',.14,.18);tone(349,311,.32,'sawtooth',.16,.36)},
+  SILLY_DANCE:()=>[523,659,784,659,880,784].forEach((f,i)=>tone(f,f,.13,'triangle',.3,i*.12)), // dansa konyol
+  REVERSE_CONTROL:()=>{tone(1000,300,.5,'triangle',.3);tone(300,900,.28,'triangle',.24,.46)}
+};
+function sfx(name,duck=false){
+  if(!audio||muted)return;
+  const now=performance.now();
+  if(now-(sfxLast[name]||0)<350)return; /* cooldown SFX sejenis */
+  sfxLast[name]=now;
+  if(PRANK_SFX[name])PRANK_SFX[name]();
+  else if(name==='gift'){[659,784,1046].forEach((f,i)=>tone(f,f,.13,'triangle',.32,i*.1));noiseBurst(.35,.14,1800)}
+  else if(name==='chaos'){noiseBurst(1.3,.5,1200);tone(70,40,1.1,'sine',.55);crowd(.22,1.4)}
+  else if(name==='counter'){[392,523,659].forEach((f,i)=>tone(f,f,.12,'triangle',.34,i*.09));crowd(.12,.7)}
+  else if(name==='revenge'){[329,329,440].forEach((f,i)=>tone(f,f,.14,'sawtooth',.16,i*.12));crowd(.12,.7)}
+  else if(name==='join')tone(520,880,.2,'sine',.3);
+  else if(name==='vote')tone(880,1174,.15,'triangle',.2);
+  else if(name==='challenge'){[523,659,784,1046].forEach((f,i)=>tone(f,f,.12,'triangle',.34,i*.09))}
+  else if(name==='countdown')tone(990,990,.14,'sine',.3);
+  else if(name==='phase'){tone(261,261,.14,'triangle',.3);tone(392,392,.16,'triangle',.3,.13)}
+  else if(name==='winner'){[523,659,784,1046,784,1046].forEach((f,i)=>tone(f,f,.2,'triangle',.36,i*.16));crowd(.24,1.8)}
+  else if(name==='cheer')crowd(.2,1.3);
+  if(duck)duckMusic();
+}
+/* Musik latar non-diegetic: loop party-game orisinal C-Am-F-G,
+   FINAL_CHAOS lebih cepat. Step sequencer 8th-notes. */
+const CHORDS=[[261,329,392],[220,261,329],[174,220,261],[196,247,294]];
+const BASS=[130,110,87,98];
+const MELODY=[659,0,784,659,523,0,587,0,659,0,523,659,440,0,0,0,
+              349,0,440,523,440,0,349,0,392,0,493,587,784,0,659,0];
+function startMusic(){
+  if(musicTimer)return;
+  const stepMs=()=>PHASES[phaseIdx].id==='FINAL_CHAOS'?214:268; /* ~140 vs ~112 BPM */
+  const tick=()=>{
+    if(audio&&!muted){
+      const bar=Math.floor(musicStep/8)%4,pos=musicStep%8;
+      if(pos===0)CHORDS[bar].forEach(f=>tone(f,f,stepMs()*8/1000,'triangle',.10,0,musicGain));
+      tone(BASS[bar]*(pos%4===3?2:1),BASS[bar]*(pos%4===3?2:1),.22,'sine',.5,0,musicGain);
+      const m=MELODY[musicStep%32];
+      if(m)tone(m,m,.2,'square',.13,0,musicGain);
+      if(pos%2===1)noiseBurst(.04,.03,6000);
+    }
+    musicStep++;
+    musicTimer=setTimeout(tick,stepMs());
+  };
+  tick();
+}
+/* Announcer non-diegetic: Bahasa Indonesia santai, menyebut nama pemain,
+   mengejek avatar/situasi (BUKAN identitas pribadi). Rate-limit + ducking;
+   tanpa speechSynthesis id-ID -> diam, banner jadi fallback. */
+let announceLast=0,mockLast=0;
+const MOCK_LINES=['Waduh, {n} kena {p}! Avatarnya langsung kacau!',
+  'Aduh {n}, {p} itu nempel banget di avatar kamu!',
+  '{n} pasrah kena {p}, penonton ngakak!',
+  'Baru juga santai, {n} sudah kena {p}!'];
+function announce(text,priority=0){
+  if(muted||!text)return;
+  const now=performance.now(),gap=priority>=2?900:priority===1?2600:6500;
+  if(now-announceLast<gap)return;
+  announceLast=now;duckMusic(2.2);
+  try{
+    if(!('speechSynthesis' in window))return;
+    if(speechSynthesis.speaking&&priority<2)return;
+    const u=new SpeechSynthesisUtterance(text);
+    const voice=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('id'));
+    if(voice)u.voice=voice;
+    u.lang='id-ID';u.rate=1.08;u.pitch=1.05;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function announceMock(name,prankLabel){
+  const now=performance.now();
+  if(now-mockLast<8000)return;
+  mockLast=now;
+  announce(rand(MOCK_LINES).replace('{n}',name).replace('{p}',prankLabel),0);
+}
+function beep(){sfx('vote')} /* kompat lama */
 
 /* ---------- skor 30/30/25/15 (dokumen 15) ---------- */
 function addActivity(p,bucket){
@@ -241,11 +393,58 @@ function refreshScore(){
   $('redVotes').textContent='🗳️'+teamPlayers('red').reduce((a,p)=>a+p.votes,0);
   $('blueVotes').textContent='🗳️'+teamPlayers('blue').reduce((a,p)=>a+p.votes,0);
 }
-function challengeAttempt(p){ // simulasi hasil challenge fase CHALLENGE
-  if(!p||!p.challengeEligible)return;
-  p.challengeEarned=Math.min(CHALLENGE_MAX,p.challengeEarned+Math.floor(Math.random()*3)); // +0..2
-  refreshScore();
+/* TEBAK KATA KILAT (sama dengan bridge): 3 petunjuk per ronde, jendela
+   5 detik-match per soal. Penonton ketik jawaban di komen; poin pertama
+   per pemain per ronde (anti-spam), pertama per soal 6-10 (kecepatan),
+   berikutnya 5/3/2. Demo mensimulasikan jawaban pemain. */
+let challenge=null;
+function scrambleWord(w){const r=w.split('').reverse();return r.slice(1).concat(r[0]).join('')}
+function startChallenge(){
+  const start=((round-1)*3)%CHALLENGE_BANK.length;
+  challenge={index:0,order:0,scored:new Set(),winners:[],
+    questions:[0,1,2].map(i=>CHALLENGE_BANK[(start+i)%CHALLENGE_BANK.length]),
+    questionLeft:5};
+  showChallenge();
 }
+function showChallenge(){
+  const box=$('challengeBox');
+  if(!challenge||challenge.index>=3||PHASES[phaseIdx].id!=='CHALLENGE'){
+    box.style.display='none';return;
+  }
+  const q=challenge.questions[challenge.index];
+  $('challengeInner').innerHTML='🎯 TEBAK KATA '+(challenge.index+1)+'/3: '+q.clue+
+    '<br><span class="letters">'+scrambleWord(q.word).split('').join(' ')+
+    '</span><br>ketik jawabannya di komen!';
+  box.style.display='flex';
+}
+function challengeAnswer(p){
+  if(!challenge||challenge.index>=3||!p||!p.challengeEligible)return false;
+  if(challenge.scored.has(p.id))return false; /* satu poin per pemain per ronde */
+  const q=challenge.questions[challenge.index];
+  const elapsed=5-challenge.questionLeft;
+  const points=challenge.order===0?Math.max(6,Math.round(10-4*elapsed/5))
+    :challenge.order===1?5:challenge.order===2?3:2;
+  if(challenge.order===0)challenge.winners.push(p.name+' ('+q.word+' +'+points+')');
+  challenge.order++;challenge.scored.add(p.id);
+  p.challengeEarned=Math.min(CHALLENGE_MAX,p.challengeEarned+points);
+  refreshScore();sfx('challenge',true);
+  banner('🎯 '+p.name+' BENAR: '+q.word+'! +'+points+' poin challenge');
+  announce(p.name+' benar, '+q.word+'! Plus '+points+' poin!',1);
+  burst(p.x,p.y-p.h-14,'#a78bfa',14);
+  return true;
+}
+function challengeTick(){ /* dipanggil tiap detik-match */
+  if(!challenge||PHASES[phaseIdx].id!=='CHALLENGE')return;
+  challenge.questionLeft--;
+  if(challenge.questionLeft<=0){
+    const q=challenge.questions[challenge.index];
+    if(challenge.order===0)banner('⏰ Waktu habis! Jawabannya: '+q.word);
+    challenge.index++;challenge.order=0;challenge.questionLeft=5;
+    if(challenge.index<3){sfx('phase');announce('Soal berikutnya, tebak kata!',1)}
+    showChallenge();
+  }
+}
+function challengeAttempt(p){return challengeAnswer(p)}
 function vote(target){ // satu suara penonton untuk satu pemain (tally tampil live + result)
   if(!players.length)return null;
   if(!target){ // penonton cenderung memilih yang aktif/berhasil challenge
@@ -253,7 +452,7 @@ function vote(target){ // satu suara penonton untuk satu pemain (tally tampil li
     let r=Math.random()*weights.reduce((a,b)=>a+b,0);
     target=players[weights.findIndex(w=>(r-=w)<0)]||players[0];
   }
-  target.votes++;
+  target.votes++;sfx('vote');
   const voter=rand(players.filter(p=>p!==target)); // pemilih terdaftar, anti self-vote
   if(voter)addActivity(voter,'vote'); // memberi vote = 1 poin activity pemilih (dokumen 15)
   refreshScore();
@@ -278,7 +477,7 @@ function applyPrank(target,prank,attacker){
   if(prank==='STICKY_NET')burst(x,y-50,'#a3e635',20);
   if(prank==='CLOWN_TRANSFORM')burst(x,y-60,'#ec4899',26);
   /* QA-FIX d: tanpa label teks efek, efeknya visual saja */
-  beep(880,.14);
+  sfx(prank);
 }
 function troll(attacker,prank){
   if(!players.length)return;
@@ -288,6 +487,7 @@ function troll(attacker,prank){
   applyPrank(target,prank,attacker);
   target.counterOpps++;addActivity(attacker,activityBucket());refreshScore();
   banner('🤡 '+attacker.name+' men-troll '+target.name+': '+PRANK_LABEL[prank]+'!');
+  announceMock(target.name,PRANK_LABEL[prank]);
 }
 function counter(){
   const victim=players.find(p=>p.lastAttackerId&&Object.keys(p.effects).length);
@@ -295,8 +495,9 @@ function counter(){
   const atk=byId(victim.lastAttackerId);
   victim.effects={};victim.face='laugh';victim.faceUntil=Date.now()+1600;
   victim.counterSuccess++;addActivity(victim,activityBucket());refreshScore();
-  burst(victim.x,victim.y-55,'#facc15',22);beep(1174,.16);
+  burst(victim.x,victim.y-55,'#facc15',22);sfx('counter',true);
   banner('🛡️ '+victim.name+' COUNTER! prank '+(atk?atk.name:'lawan')+' gagal!');
+  announce(victim.name+' counter berhasil! Balik kena deh!',1);
 }
 function revenge(){
   const victim=players.find(p=>p.lastAttackerId)||rand(players);
@@ -305,20 +506,24 @@ function revenge(){
   const prank=rand(PRANKS);
   applyPrank(target,prank,victim);
   target.counterOpps++;addActivity(victim,activityBucket());refreshScore();
+  sfx('revenge',true);
   banner('🔥 REVENGE! '+victim.name+' membalas '+target.name+': '+PRANK_LABEL[prank]+'!');
+  announce('Revenge! '+victim.name+' membalas ke '+target.name+'!',1);
 }
 function addLikes(n){
   likes+=n;
   if(likes>=500){
     likes=0;shake=14;
     players.forEach(p=>applyPrank(p,rand(PRANKS),null));
-    banner('❤️ COMMUNITY CHAOS! semua kena prank!',3400);beep(523,.3);
+    banner('❤️ COMMUNITY CHAOS! semua kena prank!',3400);sfx('chaos',true);
+    announce('Community chaos! Semua kena prank sekaligus!',2);
   }
   $('chaosFill').style.width=(likes/500*100)+'%';
   $('chaosText').textContent='LIKE METER '+likes+' / 500';
 }
 function gift(tier){ // gift = efek/intervensi komedi SAJA, tidak menyentuh komponen skor mana pun
-  const sender=rand(NAMES);
+  const sender=rand(NAMES);sfx('gift',tier>=3);
+  announce('Gift tier '+tier+' dari '+sender+' meluncur!',1);
   if(tier===1){const t=rand(players);applyPrank(t,rand(['FUNNY_FACE','GIANT_HEAD','SILLY_DANCE']),null);
     banner('🎁 Gift T1 dari '+sender+' → '+t.name+' kena prank kecil!')}
   if(tier===2){const t=rand(players);applyPrank(t,rand(['CLOWN_TRANSFORM','TINY_BODY','GRAVITY_FLIP']),null);
@@ -329,7 +534,7 @@ function gift(tier){ // gift = efek/intervensi komedi SAJA, tidak menyentuh komp
   if(tier===4){shake=18;players.forEach(p=>applyPrank(p,rand(PRANKS),null));
     for(let i=0;i<90;i++)particles.push({x:Math.random()*W,y:-20-Math.random()*160,vx:(Math.random()-.5)*2,
       vy:2.5+Math.random()*2,life:90,color:rand(['#facc15','#ec4899','#38bdf8','#a3e635']),r:3.5,g:.05});
-    banner('👑 ULTIMATE CHAOS dari '+sender+'! ARENA KACAU!',3600);beep(392,.4)}
+    banner('👑 ULTIMATE CHAOS dari '+sender+'! ARENA KACAU!',3600);sfx('chaos',true)}
 }
 
 /* ---------- fase ---------- */
@@ -338,11 +543,21 @@ function setPhase(i){
   $('phase').textContent=PHASES[i].label;
   $('hint').textContent=PHASES[i].hint;
   $('result').style.display=PHASES[i].id==='RESULT'?'flex':'none';
-  if(PHASES[i].id==='CHALLENGE')banner('🎯 Ronde '+round+': siapa paling jahil hari ini?');
-  if(PHASES[i].id==='JOIN')banner('🚪 Komen JOIN! avatar kamu masuk arena!');
-  if(PHASES[i].id==='MATCH')banner('🤡 TROLL BATTLE dimulai!');
-  if(PHASES[i].id==='REVENGE')banner('🔥 REVENGE! yang kena troll, balas!');
-  if(PHASES[i].id==='FINAL_CHAOS'){banner('🌪️ FINAL CHAOS!');players.forEach(p=>applyPrank(p,rand(PRANKS),null))}
+  if(PHASES[i].id==='CHALLENGE'){startChallenge();sfx('phase',true);
+    banner('🎯 Ronde '+round+': TEBAK KATA KILAT!');
+    announce('Ronde baru! Tebak kata kilat, ketik jawaban petunjuk di komen!',2)}
+  else $('challengeBox').style.display='none';
+  if(PHASES[i].id==='JOIN'){banner('🚪 Komen JOIN! avatar kamu masuk arena!');sfx('phase');
+    if(challenge&&challenge.winners.length)
+      announce('Pemenang tebak kata: '+challenge.winners.join(', ')+'!',2);
+    else announce('Komen JOIN buat masuk arena!',1)}
+  if(PHASES[i].id==='MATCH'){banner('🤡 TROLL BATTLE dimulai!');sfx('cheer',true);
+    announce('Troll battle dimulai! Rival sudah terkunci!',2)}
+  if(PHASES[i].id==='REVENGE'){banner('🔥 REVENGE! yang kena troll, balas!');sfx('revenge',true);
+    announce('Fase revenge! Yang kena troll, balas sekarang!',2)}
+  if(PHASES[i].id==='FINAL_CHAOS'){banner('🌪️ FINAL CHAOS!');sfx('chaos',true);
+    announce('Final chaos! Semua boleh kacau!',2);
+    players.forEach(p=>applyPrank(p,rand(PRANKS),null))}
   if(PHASES[i].id==='RESULT')showResult();
 }
 function showResult(){
@@ -350,6 +565,8 @@ function showResult(){
   const red=teamTotal('red'),blue=teamTotal('blue');
   const win=Math.abs(red-blue)<.05?'🤝 SERI!':(red>blue?'🔴 RED TEAM MENANG!':'🔵 BLUE TEAM MENANG!');
   $('winText').textContent=win+'  '+red.toFixed(1)+' — '+blue.toFixed(1);
+  sfx('winner',true);
+  announce('Hasil ronde: '+win.replace(/[^\p{L}\p{N} ]/gu,'')+'!',2);
   $('formula').textContent='Skor = Challenge 30% + Voting 30% + Counter 25% + Activity 15% · gift tidak menambah skor 🎁';
   const top=players.slice().sort((a,b)=>scoreComponents(b).total-scoreComponents(a).total).slice(0,5);
   $('board').innerHTML=top.map((p,i)=>{
@@ -373,7 +590,10 @@ function demoStep(){
   if(!demo)return;
   demoTick++;
   const phase=PHASES[phaseIdx].id;
-  if(phase==='CHALLENGE'){challengeAttempt(rand(players));challengeAttempt(rand(players))}
+  if(phase==='CHALLENGE'){
+    const cands=players.filter(p=>p.challengeEligible&&challenge&&!challenge.scored.has(p.id));
+    if(cands.length&&demoTick%2===0)challengeAnswer(rand(cands));
+  }
   if(phase==='JOIN'&&players.length<12&&demoTick%2===0){const p=join();if(p)banner('👋 '+p.name+' JOIN tim '+p.team.toUpperCase()+'!')}
   if(phase==='MATCH'&&demoTick%3===0)troll();
   if(phase==='MATCH'&&demoTick%11===0)counter();
@@ -570,7 +790,8 @@ let last=performance.now(),acc=0;
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   acc+=dt*SPEED;
-  if(acc>=1){acc-=1;phaseLeft--;demoStep();
+  if(acc>=1){acc-=1;phaseLeft--;challengeTick();demoStep();
+    if(phaseLeft<=3&&phaseLeft>=1)sfx('countdown');
     if(phaseLeft<=0){const next=(phaseIdx+1)%PHASES.length;if(next===0)nextRound();setPhase(next)}}
   const mm=Math.floor(Math.max(0,phaseLeft)/60),ss=String(Math.max(0,phaseLeft)%60).padStart(2,'0');
   $('timer').textContent=mm+':'+ss;
@@ -632,6 +853,14 @@ $('btnTroll').onclick=()=>troll();
 $('btnCounter').onclick=()=>counter();
 $('btnRevenge').onclick=()=>revenge();
 $('btnVote').onclick=()=>vote();
+$('btnAnswer').onclick=()=>{initAudio();
+  const cands=players.filter(p=>p.challengeEligible&&challenge&&!challenge.scored.has(p.id));
+  if(cands.length)challengeAnswer(rand(cands));
+  else banner('🎯 Belum ada soal / semua sudah jawab ronde ini!')};
+$('btnMute').onclick=()=>{initAudio();muted=!muted;
+  $('btnMute').textContent=muted?'🔇':'🔊';
+  if(masterGain)masterGain.gain.value=muted?0:1;
+  if(muted&&'speechSynthesis' in window)speechSynthesis.cancel()};
 $('btnLike').onclick=()=>addLikes(100);
 document.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>gift(+b.dataset.tier));
 $('btnDemo').onclick=e=>{demo=!demo;e.target.textContent=demo?'▶️ DEMO: ON':'⏸️ DEMO: OFF'};

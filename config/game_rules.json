@@ -14,7 +14,8 @@
       "VOTE"
     ],
     "prefix_required": false,
-    "vote_syntax": "VOTE <username>"
+    "vote_syntax": "VOTE <username>",
+    "challenge_answer": "ketik kata jawaban langsung di komen saat fase CHALLENGE"
   },
   "gift_adds_win_score": false,
   "like_meter": {
@@ -86,5 +87,13 @@
     "RECONNECTING",
     "ERROR"
   ],
-  "total_match_seconds": 130
+  "total_match_seconds": 130,
+  "challenge": {
+    "_comment": "TEBAK KATA KILAT: petunjuk + huruf acak tampil, penonton ketik jawaban di komen. Poin pertama per pemain per ronde (anti-spam), tebakan salah kena cooldown. Bank kata default di bridge/src/challenge.js; word_bank di sini (opsional) menimpanya.",
+    "mechanic": "tebak_kata_kilat",
+    "questions_per_round": 3,
+    "wrong_answer_cooldown_seconds": 2,
+    "max_points": 10,
+    "answer_via": "chat_word_no_prefix"
+  }
 }

@@ -192,6 +192,28 @@ Aturan mixing (**Asumsi/Tuning** nilai persisnya diuji di siaran):
 Lisensi musik/SFX wajib jelas (§11); tidak memakai musik berhak cipta
 tanpa lisensi siaran.
 
+### 9.4 Implementasi audio 26 Des 2026 (diegetic vs non-diegetic)
+
+Sean bilang "next" sesudah tema Avengers: audio yang dulu ditunda kini
+dikerjakan. **Semua orisinal sintesis prosedural** — WebAudio di prototype,
+`.wav` hasil `tools/generate-audio.py` di `game/assets/audio/` untuk Godot.
+Tidak ada musik/SFX berhak cipta dari internet. Pemetaan kanonis di
+`bridge/src/audio.js` (diuji `tests/config-challenge-audio.test.js`).
+
+| Kategori | Isi | Contoh cue |
+|---|---|---|
+| **Diegetic** (suara di dalam dunia arena) | SFX tiap 12 prank, sorak/`oooh` penonton arena, bunyi gift masuk, chaos, sting counter/revenge, pop join/vote/challenge-correct | `sfx_prank_tomato_rain` (splat), `sfx_prank_slippery_floor` (tergelincir), `sfx_prank_foam_explosion` (meriam busa), `sfx_prank_sticky_net` (jaring lengket), `sfx_prank_wind_blast` (angin), `sfx_prank_giant_head` (boing), `sfx_prank_clown_transform` (klakson badut), `sfx_prank_gravity_flip` (whoosh), `sfx_prank_silly_dance` (dansa konyol), `sfx_crowd_cheer`, `sfx_gift_in`, `sfx_chaos`, `sfx_counter_sting`, `sfx_revenge_sting` |
+| **Non-diegetic** (hanya penonton siaran yang dengar) | Musik latar loop party-game orisinal (+ varian FINAL_CHAOS lebih cepat), announcer Bahasa Indonesia santai, beep countdown 3-2-1, sting fase, jingle pemenang | `music_party_loop`, `music_chaos_loop`, `jingle_winner`, `sfx_countdown_beep`, `sfx_phase_sting`, announcer TTS |
+
+Announcer menyebut nama pemain, mengumumkan fase/countdown/pemenang, dan
+mengejek **avatar/situasi** korban troll — bukan identitas pribadi.
+Prototype: `speechSynthesis` suara `id-ID` bila tersedia, fallback diam +
+banner. Godot: `DisplayServer` TTS bahasa `id` bila tersedia, fallback
+banner (headless/smoke selalu banner, tidak crash). Mixing sesuai §9.2:
+satu suara utama per momen, musik di-duck saat announcer/SFX besar,
+announcer rate-limit (ejekan paling mudah di-drop), cooldown SFX sejenis
+0,35 dtk, tombol mute di prototype + Godot (tombol 🔊/🔇 dan key `M`).
+
 ## 10. Standar aset
 
 ### 10.1 Format dan resolusi (**Asumsi standar awal**, diuji import Godot)
@@ -310,8 +332,10 @@ dipakai di siaran publik.
       terbaca pada 24 avatar portrait.
 - [ ] Arena, proporsi karakter, animation states, lighting, camera,
       particles, UI animation, dan VFX hierarchy dispesifikasikan.
-- [ ] Audio categories, priority, mixing, music, notification, prank,
-      dan result dispesifikasikan; host tidak tenggelam.
+- [x] Audio categories, priority, mixing, music, notification, prank,
+      dan result dispesifikasikan; host tidak tenggelam. Terimplementasi
+      26 Des 2026 prosedural orisinal (§9.4); verdict dengar Sean di
+      perangkat/siaran nyata masih menunggu.
 - [ ] Standar format/resolusi/naming/folder/import Godot tertulis sebagai
       asumsi awal yang wajib diuji, bukan klaim teruji.
 - [ ] Daftar aset §11 lengkap dan tidak mengasumsikan aset tersedia.

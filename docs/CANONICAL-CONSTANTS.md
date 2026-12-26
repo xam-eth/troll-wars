@@ -19,6 +19,9 @@ Semua dokumen WAJIB memakai nilai ini. Konflik = dokumen lain yang salah.
 - Gift tier 1-4: Small Prank, Transformation, Major Sabotage, Ultimate Chaos. Gift membeli intervensi komedi, bukan kemenangan.
 - 12 prank: GIANT_HEAD, TINY_BODY, CLOWN_TRANSFORM, SLIPPERY_FLOOR, TOMATO_RAIN, FOAM_EXPLOSION, STICKY_NET, WIND_BLAST, GRAVITY_FLIP, FUNNY_FACE, SILLY_DANCE, REVERSE_CONTROL.
 - Perintah chat: JOIN, RED, BLUE, TROLL, COUNTER, REVENGE, VOTE <username>. Case-insensitive, tanpa prefix wajib; prefix "!" diterima.
+- Challenge final: TEBAK KATA KILAT — 3 petunjuk + huruf acak per ronde (jendela 5 dtk/soal), jawaban diketik langsung di komen; benar pertama per soal 6–10 poin, berikutnya 5/3/2, maks 10/ronde, 1 jawaban berpoin/pemain/ronde + cooldown tebakan salah 2 dtk (anti-spam).
+- Config: `config/*.json` sumber nilai tunable (fase/cooldown/bobot/like/maks pemain/gift tier) via bridge config loader; file rusak/hilang = fallback nilai kanonis ini + log peringatan. Gift mapping hanya jalan bila enabled + gift_id nyata.
+- Audio: diegetic (SFX 12 prank, sorak penonton, gift, chaos, sting counter/revenge) + non-diegetic (musik loop orisinal, announcer TTS Bahasa Indonesia fallback banner, countdown, jingle) — semua sintesis prosedural orisinal, tanpa musik/SFX berhak cipta; ducking + rate-limit announcer + cooldown SFX + mute.
 - Queue maks 500 event, TTL 30 detik, prioritas: SYSTEM > MATCH_STATE > GIFT > PLAYER_COMMAND > COMMUNITY > COSMETIC.
 - Cooldown: join 5 dtk/pemain, prank 8 dtk/pengirim, counter window 5 dtk, revenge 1x/fase/pemain, gift tier cooldown 5/10/20/45 dtk.
 - Like meter: 500 like = Community Chaos (config), reset sesudah trigger, cooldown 60 dtk.

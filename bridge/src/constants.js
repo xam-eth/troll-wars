@@ -36,7 +36,7 @@ module.exports = {
 Object.assign(module.exports, {
   PHASE_DURATIONS_SECONDS: { CHALLENGE: 15, JOIN: 15, MATCH: 45, REVENGE: 30, FINAL_CHAOS: 15, RESULT: 10 },
   SCORE_WEIGHTS: { challenge: 0.30, voting: 0.30, counter: 0.25, activity: 0.15 }, // gift = 0, always
-  CHALLENGE_MAX_POINTS: 20, // tap-race placeholder mechanic, see match.js
+  CHALLENGE_MAX_POINTS: 10, // TEBAK KATA KILAT max per round, see challenge.js
   ACTIVITY_MAX_POINTS: 11, // docs/15 A-15.5 phase caps 1+4+3+2+1(vote)
   COUNTER_WINDOW_SECONDS: 5,
   PRANK_COOLDOWN_SECONDS: 8,

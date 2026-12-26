@@ -106,7 +106,8 @@ test('scoring formula 30/30/25/15 with exact components; gift adds nothing', () 
   engine.start(); // CHALLENGE
   engine.join(u('r1', 'RedOne'), 'RED');
   engine.join(u('b1', 'BlueOne'), 'BLUE');
-  for (let i = 0; i < 10; i += 1) engine.troll(u('r1', 'RedOne')); // challenge taps
+  // TEBAK KATA KILAT soal 1 ronde 1 = TOMAT; jawab seketika = 10 poin.
+  assert.equal(engine.challengeAnswer(u('r1', 'RedOne'), 'TOMAT'), true);
   engine.advancePhase(); engine.advancePhase(); // MATCH
   // r1 trolls b1, b1 counters successfully.
   engine.troll(u('r1', 'RedOne'), 'TOMATO_RAIN');
@@ -120,13 +121,13 @@ test('scoring formula 30/30/25/15 with exact components; gift adds nothing', () 
   const before = engine.leaderboard();
   const r1 = before.find((e) => e.user_id === 'r1');
   const b1 = before.find((e) => e.user_id === 'b1');
-  // r1: challenge 10/20=50, voting 3/max(3,3)=100, counter: targeted by
+  // r1: challenge 10/10=100, voting 3/max(3,3)=100, counter: targeted by
   // counter-back? No: counter-back opens no opportunity -> neutral 50.
   // activity: EARLY 1 + MATCH troll 1 = 2 -> 100*2/11.
-  assert.equal(r1.components.challenge, 50);
+  assert.equal(r1.components.challenge, 100);
   assert.equal(r1.components.voting, 100);
   assert.equal(r1.components.counter, 50);
-  assert.equal(r1.total, Math.round((0.3 * 50 + 0.3 * 100 + 0.25 * 50 + 0.15 * (200 / 11)) * 100) / 100);
+  assert.equal(r1.total, Math.round((0.3 * 100 + 0.3 * 100 + 0.25 * 50 + 0.15 * (200 / 11)) * 100) / 100);
   // b1: challenge 0, voting 1/3, counter 1/1=100, activity EARLY+counter=2.
   assert.equal(b1.components.counter, 100);
   assert.equal(b1.components.voting, 33.33);
@@ -189,7 +190,7 @@ test('revenge: only in REVENGE phase, needs right, once per phase, hits attacker
 
 test('prank cooldown 8s per sender; phase gating for troll/gift', () => {
   const { engine, advanceClock } = makeEngine();
-  engine.start(); // CHALLENGE: troll = challenge tap, gift rejected
+  engine.start(); // CHALLENGE: troll ditolak (tebak kata), gift rejected
   engine.join(u('r1', 'RedOne'), 'RED');
   engine.join(u('b1', 'BlueOne'), 'BLUE');
   assert.equal(engine.gift(u('s', 'S'), { tier: 1 }), false);

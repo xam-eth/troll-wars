@@ -44,12 +44,17 @@ function buildSimulatedScript() {
   });
   const p = (n) => PLAYERS[n - 1];
 
-  // CHALLENGE (0-15): first 6 join early, then tap race (TROLL = +1 point).
-  for (let n = 1; n <= 6; n += 1) chat(n, p(n), n % 2 === 1 ? 'RED' : 'BLUE');
-  const taps = [[1, 6], [2, 5], [3, 4], [4, 3], [5, 2], [6, 1]];
-  for (const [n, count] of taps) {
-    for (let i = 0; i < count; i += 1) chat(6.5 + i * 0.9 + (n % 2) * 0.4, p(n), 'TROLL');
-  }
+  // CHALLENGE (0-15): TEBAK KATA KILAT, 3 soal (jendela 0-5/5-10/10-15).
+  // Round-1 words are deterministic from the bank: TOMAT, BADUT, BUSA.
+  for (let n = 1; n <= 6; n += 1) chat(n * 0.5, p(n), n % 2 === 1 ? 'RED' : 'BLUE');
+  chat(1.2, p(2), 'KUCING'); // tebakan salah -> cooldown tebakan
+  chat(2.0, p(1), 'TOMAT'); // benar pertama soal 1 (poin kecepatan)
+  chat(3.0, p(2), 'tomat'); // benar kedua, case-insensitive
+  chat(6.5, p(3), 'BADUT'); // benar pertama soal 2
+  chat(7.5, p(4), 'BADUT');
+  chat(8.5, p(1), 'BADUT'); // sudah dapat poin ronde ini -> ditolak anti-spam
+  chat(11.0, p(5), 'BUSA'); // benar pertama soal 3
+  chat(12.0, p(6), 'BUSA');
 
   // JOIN (15-30): 8 more players (14 total, 7v7), first votes.
   for (let n = 7; n <= 14; n += 1) chat(9 + n, p(n), n % 2 === 1 ? 'RED' : 'BLUE');
