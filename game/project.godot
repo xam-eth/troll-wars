@@ -1,0 +1,29 @@
+; Engine configuration file.
+; TROLL WARS — Godot 4.4, GDScript, Compatibility renderer.
+; Canvas 1080x1920 portrait, stretch canvas_items, aspect keep
+; (docs/CANONICAL-CONSTANTS.md, docs/08 section 2.3).
+
+config_version=5
+
+[application]
+
+config/name="TROLL WARS"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+boot_splash/bg_color=Color(0.04, 0.04, 0.09, 1)
+
+[display]
+
+window/size/viewport_width=1080
+window/size/viewport_height=1920
+window/size/window_width_override=540
+window/size/window_height_override=960
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation="portrait"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.04, 0.04, 0.09, 1)

@@ -1,0 +1,86 @@
+{
+  "_comment": "Contoh mapping gift TROLL WARS. Gift ID dan harga TIDAK dikarang: semua contoh memakai UNVERIFIED_GIFT_ID dan enabled=false sampai ID nyata terekam dari fixture Phase 0 di PC Sean. Status endpoint TikFinity ws://127.0.0.1:21213/: COMMUNITY-VERIFIED, OFFICIALLY UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION. Gift memicu intervensi komedi, tidak menambah skor kemenangan.",
+  "gifts": [
+    {
+      "action": "RANDOM_SMALL_PRANK",
+      "adds_win_score": false,
+      "cooldown_seconds": 5,
+      "enabled": false,
+      "gift_id": "UNVERIFIED_GIFT_ID",
+      "gift_name": "UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION",
+      "prank_id": null,
+      "target_mode": "rival",
+      "tier": 1
+    },
+    {
+      "action": "TRANSFORM_TARGET",
+      "adds_win_score": false,
+      "cooldown_seconds": 10,
+      "enabled": false,
+      "gift_id": "UNVERIFIED_GIFT_ID",
+      "gift_name": "UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION",
+      "prank_id": "CLOWN_TRANSFORM",
+      "target_mode": "rival",
+      "tier": 2
+    },
+    {
+      "action": "MAJOR_SABOTAGE",
+      "adds_win_score": false,
+      "cooldown_seconds": 20,
+      "enabled": false,
+      "gift_id": "UNVERIFIED_GIFT_ID",
+      "gift_name": "UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION",
+      "prank_id": "STICKY_NET",
+      "target_mode": "opponent_team",
+      "tier": 3
+    },
+    {
+      "action": "ULTIMATE_CHAOS",
+      "adds_win_score": false,
+      "cooldown_seconds": 45,
+      "enabled": false,
+      "gift_id": "UNVERIFIED_GIFT_ID",
+      "gift_name": "UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION",
+      "prank_id": "FOAM_EXPLOSION",
+      "target_mode": "opponent_team",
+      "tier": 4
+    }
+  ],
+  "protocol_version": "1.0",
+  "target_modes": [
+    "self",
+    "rival",
+    "random_opponent",
+    "opponent_team",
+    "own_team",
+    "all_players",
+    "arena"
+  ],
+  "tiers": [
+    {
+      "cooldown_seconds": 5,
+      "description": "Prank kecil ke satu target.",
+      "name": "Small Prank",
+      "tier": 1
+    },
+    {
+      "cooldown_seconds": 10,
+      "description": "Transformasi visual target (mis. CLOWN_TRANSFORM, GIANT_HEAD, TINY_BODY).",
+      "name": "Transformation",
+      "tier": 2
+    },
+    {
+      "cooldown_seconds": 20,
+      "description": "Sabotase besar ke target atau tim lawan.",
+      "name": "Major Sabotage",
+      "tier": 3
+    },
+    {
+      "cooldown_seconds": 45,
+      "description": "Kekacauan terbesar ke arena/tim lawan; tetap tanpa skor kemenangan.",
+      "name": "Ultimate Chaos",
+      "tier": 4
+    }
+  ],
+  "unknown_gift_behavior": "ignore_and_log"
+}

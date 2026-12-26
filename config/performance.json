@@ -1,0 +1,46 @@
+{
+  "_comment": "Target performa awal TROLL WARS, wajib profiling sebelum diklaim tercapai. Godot 4.4 Compatibility, Node.js 24 LTS, canvas 1080x1920 portrait, bridge ws://127.0.0.1:8765 protocol 1.0, TikFinity ws://127.0.0.1:21213/ UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION.",
+  "bridge": {
+    "host": "127.0.0.1",
+    "node_version": "24 LTS",
+    "port": 8765,
+    "test_runner": "node:test",
+    "websocket_library": "ws"
+  },
+  "display": {
+    "aspect": "9:16",
+    "height": 1920,
+    "orientation": "portrait",
+    "stretch_aspect": "keep",
+    "stretch_mode": "canvas_items",
+    "width": 1080
+  },
+  "engine": {
+    "godot_version": "4.4",
+    "language": "GDScript",
+    "renderer": "Compatibility"
+  },
+  "protocol_version": "1.0",
+  "queue": {
+    "max_events": 500,
+    "priority_order": [
+      "SYSTEM",
+      "MATCH_STATE",
+      "GIFT",
+      "PLAYER_COMMAND",
+      "COMMUNITY",
+      "COSMETIC"
+    ],
+    "ttl_seconds": 30
+  },
+  "targets": {
+    "event_to_screen_ms_max": 500,
+    "fps": 60,
+    "max_active_effects": 12,
+    "max_characters": 24
+  },
+  "tikfinity": {
+    "status": "COMMUNITY-VERIFIED, OFFICIALLY UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION",
+    "url": "ws://127.0.0.1:21213/"
+  }
+}

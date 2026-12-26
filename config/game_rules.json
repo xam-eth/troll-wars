@@ -1,0 +1,90 @@
+{
+  "_comment": "Aturan game kanonis TROLL WARS. Fase 15/15/45/30/15/10 total 130 detik; state MATCH = fase TROLL_BATTLE; skor 30/30/25/15; gift tidak menambah skor kemenangan.",
+  "auto_reset_after_result": true,
+  "chat_commands": {
+    "accepted_prefix": "!",
+    "case_insensitive": true,
+    "commands": [
+      "JOIN",
+      "RED",
+      "BLUE",
+      "TROLL",
+      "COUNTER",
+      "REVENGE",
+      "VOTE"
+    ],
+    "prefix_required": false,
+    "vote_syntax": "VOTE <username>"
+  },
+  "gift_adds_win_score": false,
+  "like_meter": {
+    "cooldown_seconds": 60,
+    "likes_to_trigger": 500,
+    "reset_after_trigger": true,
+    "trigger": "COMMUNITY_CHAOS"
+  },
+  "phases": [
+    {
+      "duration_seconds": 15,
+      "id": "CHALLENGE",
+      "state": "CHALLENGE"
+    },
+    {
+      "duration_seconds": 15,
+      "id": "JOIN",
+      "state": "JOIN"
+    },
+    {
+      "duration_seconds": 45,
+      "id": "TROLL_BATTLE",
+      "state": "MATCH"
+    },
+    {
+      "duration_seconds": 30,
+      "id": "REVENGE",
+      "state": "REVENGE"
+    },
+    {
+      "duration_seconds": 15,
+      "id": "FINAL_CHAOS",
+      "state": "FINAL_CHAOS"
+    },
+    {
+      "duration_seconds": 10,
+      "id": "RESULT",
+      "state": "RESULT"
+    }
+  ],
+  "players": {
+    "max_active_players": 24,
+    "max_players_per_team": 12,
+    "min_players_to_start": 2,
+    "registry_queue_unlimited": true
+  },
+  "protocol_version": "1.0",
+  "rivalry": {
+    "primary": "personal",
+    "supporting": "team"
+  },
+  "scoring_weights_percent": {
+    "activity": 15,
+    "challenge": 30,
+    "counter": 25,
+    "gift": 0,
+    "voting": 30
+  },
+  "states": [
+    "BOOT",
+    "CONNECTING",
+    "IDLE",
+    "CHALLENGE",
+    "JOIN",
+    "MATCH",
+    "REVENGE",
+    "FINAL_CHAOS",
+    "RESULT",
+    "RECONNECTING",
+    "ERROR"
+  ],
+  "total_match_seconds": 130
+}

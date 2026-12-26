@@ -1,0 +1,146 @@
+{
+  "_comment": "12 prank kanonis TROLL WARS. Durasi/cooldown/prioritas/stack adalah nilai awal config yang disetel dari data LIVE; cooldown pengirim kanonis 8 detik (lihat cooldowns.json). Humor visual ke avatar, batas aman dokumen 30 TW-DEC-012.",
+  "max_active_effects": 12,
+  "pranks": [
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 6,
+      "id": "GIANT_HEAD",
+      "max_stack": 1,
+      "name": "Giant Head",
+      "priority": 50,
+      "stack_rule": "extend_duration",
+      "target_mode": "single_opponent",
+      "tier_hint": 2
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 6,
+      "id": "TINY_BODY",
+      "max_stack": 1,
+      "name": "Tiny Body",
+      "priority": 50,
+      "stack_rule": "extend_duration",
+      "target_mode": "single_opponent",
+      "tier_hint": 2
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 8,
+      "id": "CLOWN_TRANSFORM",
+      "max_stack": 1,
+      "name": "Clown Transform",
+      "priority": 60,
+      "stack_rule": "replace",
+      "target_mode": "single_opponent",
+      "tier_hint": 2
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 5,
+      "id": "SLIPPERY_FLOOR",
+      "max_stack": 1,
+      "name": "Slippery Floor",
+      "priority": 40,
+      "stack_rule": "extend_duration",
+      "target_mode": "opponent_team",
+      "tier_hint": 3
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 5,
+      "id": "TOMATO_RAIN",
+      "max_stack": 2,
+      "name": "Tomato Rain",
+      "priority": 40,
+      "stack_rule": "extend_duration",
+      "target_mode": "opponent_team",
+      "tier_hint": 1
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 4,
+      "id": "FOAM_EXPLOSION",
+      "max_stack": 1,
+      "name": "Foam Explosion",
+      "priority": 70,
+      "stack_rule": "replace",
+      "target_mode": "arena",
+      "tier_hint": 4
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 5,
+      "id": "STICKY_NET",
+      "max_stack": 1,
+      "name": "Sticky Net",
+      "priority": 60,
+      "stack_rule": "extend_duration",
+      "target_mode": "single_opponent",
+      "tier_hint": 3
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 3,
+      "id": "WIND_BLAST",
+      "max_stack": 1,
+      "name": "Wind Blast",
+      "priority": 40,
+      "stack_rule": "replace",
+      "target_mode": "opponent_team",
+      "tier_hint": 1
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 5,
+      "id": "GRAVITY_FLIP",
+      "max_stack": 1,
+      "name": "Gravity Flip",
+      "priority": 70,
+      "stack_rule": "replace",
+      "target_mode": "arena",
+      "tier_hint": 4
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 5,
+      "id": "FUNNY_FACE",
+      "max_stack": 1,
+      "name": "Funny Face",
+      "priority": 30,
+      "stack_rule": "extend_duration",
+      "target_mode": "single_opponent",
+      "tier_hint": 1
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 6,
+      "id": "SILLY_DANCE",
+      "max_stack": 1,
+      "name": "Silly Dance",
+      "priority": 30,
+      "stack_rule": "replace",
+      "target_mode": "single_opponent",
+      "tier_hint": 1
+    },
+    {
+      "cooldown_seconds": 8,
+      "duration_seconds": 6,
+      "id": "REVERSE_CONTROL",
+      "max_stack": 1,
+      "name": "Reverse Control",
+      "priority": 60,
+      "stack_rule": "replace",
+      "target_mode": "single_opponent",
+      "tier_hint": 3
+    }
+  ],
+  "protocol_version": "1.0",
+  "sender_cooldown_seconds": 8,
+  "stack_rules": [
+    "extend_duration",
+    "replace",
+    "stack",
+    "reject"
+  ]
+}

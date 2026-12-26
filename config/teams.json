@@ -1,0 +1,23 @@
+{
+  "_comment": "Tim RED vs BLUE, maks 12 pemain aktif per tim (24 total). Warna adalah nilai awal UI; label teks RED/BLUE wajib tampil agar warna bukan satu-satunya pembeda.",
+  "auto_balance_on_join": true,
+  "max_active_players": 24,
+  "overflow_behavior": "registry_queue",
+  "protocol_version": "1.0",
+  "teams": [
+    {
+      "capacity": 12,
+      "color_hex": "#E53935",
+      "id": "RED",
+      "join_command": "RED",
+      "name": "Red"
+    },
+    {
+      "capacity": 12,
+      "color_hex": "#1E88E5",
+      "id": "BLUE",
+      "join_command": "BLUE",
+      "name": "Blue"
+    }
+  ]
+}

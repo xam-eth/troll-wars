@@ -1,0 +1,50 @@
+# PROGRESS — TROLL WARS documentation
+
+Status: COMPLETED | COMPLETED | DRAFT | REVIEW_REQUIRED | VERIFIED | COMPLETED
+Diperbarui setiap kelompok dokumen selesai. Baca file ini sebelum melanjutkan.
+Sumber kebenaran nilai: CANONICAL-CONSTANTS.md.
+
+| File | Status |
+|---|---|
+| README.md | COMPLETED |
+| docs/00_PROJECT_OVERVIEW.md | COMPLETED |
+| docs/01_GAME_DESIGN_DOCUMENT.md | COMPLETED |
+| docs/02_GAMEPLAY_SYSTEMS.md | COMPLETED |
+| docs/03_GAME_FLOW_AND_STATE_MACHINE.md | COMPLETED |
+| docs/04_GAME_ECONOMY_AND_MONETIZATION.md | COMPLETED |
+| docs/05_UI_UX_SPECIFICATION.md | COMPLETED |
+| docs/06_VISUAL_AND_AUDIO_DIRECTION.md | COMPLETED |
+| docs/07_TECHNICAL_ARCHITECTURE.md | COMPLETED |
+| docs/08_GODOT_ENGINE_SPECIFICATION.md | COMPLETED |
+| docs/09_NODEJS_EVENT_BRIDGE.md | COMPLETED |
+| docs/10_TIKFINITY_INTEGRATION.md | COMPLETED |
+| docs/11_WEBSOCKET_PROTOCOL.md | COMPLETED |
+| docs/12_EVENT_NORMALIZATION.md | COMPLETED |
+| docs/13_GIFT_MAPPING_SYSTEM.md | COMPLETED |
+| docs/14_PLAYER_AND_SESSION_MANAGEMENT.md | COMPLETED |
+| docs/15_SCORING_AND_LEADERBOARD.md | COMPLETED |
+| docs/16_QUEUE_AND_RATE_LIMITING.md | COMPLETED |
+| docs/17_ERROR_HANDLING_AND_RECOVERY.md | COMPLETED |
+| docs/18_CONFIGURATION_AND_ENVIRONMENT.md | COMPLETED |
+| docs/19_PROJECT_FOLDER_STRUCTURE.md | COMPLETED |
+| docs/20_DATABASE_AND_DATA_MODELS.md | COMPLETED |
+| docs/21_LOGGING_AND_ANALYTICS.md | COMPLETED |
+| docs/22_SECURITY_AND_ABUSE_PREVENTION.md | COMPLETED |
+| docs/23_PERFORMANCE_REQUIREMENTS.md | COMPLETED |
+| docs/24_TESTING_AND_QA.md | COMPLETED |
+| docs/25_BUILD_AND_DEPLOYMENT.md | COMPLETED |
+| docs/26_TROUBLESHOOTING.md | COMPLETED |
+| docs/27_IMPLEMENTATION_ROADMAP.md | COMPLETED |
+| docs/28_CODING_AGENT_INSTRUCTIONS.md | COMPLETED |
+| docs/29_ACCEPTANCE_CRITERIA.md | COMPLETED |
+| docs/30_DECISION_LOG.md | COMPLETED |
+| docs/31_GLOSSARY.md | COMPLETED |
+| config/*.json (6 file) | COMPLETED |
+| DOCUMENTATION-COMPLETION-REPORT.md | COMPLETED |
+
+## Implementasi
+
+| Fase | Status |
+|---|---|
+| Tahap 1 — prototype visual (`prototype/`, live) | COMPLETED |
+| Tahap 2 — skeleton bridge + Godot: handshake HELLO/WELCOME ws://127.0.0.1:8765 protocol 1.0, queue prioritas/TTL/dedup, simulator tanpa TikFinity, klien TikFinity 21213 UNVERIFIED + reconnect backoff, Godot 4.4 arena/avatar/banner, tests node:test | COMPLETED (runtime teruji headless Godot 4.4 + simulator; TikFinity tetap UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION di PC Sean) |

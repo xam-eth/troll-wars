@@ -1,0 +1,130 @@
+# ROADMAP — TROLL WARS
+
+Checklist yang sudah dan belum dikerjakan, mengikuti fase
+`docs/27_IMPLEMENTATION_ROADMAP.md` dan keadaan nyata repo.
+
+**Update terakhir: 26 Desember 2026.**
+Penanda: ⏳ = menunggu Sean · ⚠️ = belum terverifikasi, jangan dianggap beres.
+Persentase per fase adalah perkiraan kasar dari checklist fase itu, bukan
+klaim terukur.
+
+## Fondasi & riset — selesai
+
+- [x] Master prompt + keputusan desain dikunci Sean (Personal Rivalry utama,
+  RED vs BLUE pendukung, gift = intervensi komedi bukan kemenangan)
+- [x] Riset + verifikasi teknis: Godot 4.4 `WebSocketPeer` dan Node.js 24 LTS
+  dari dokumentasi resmi; endpoint TikFinity dari proyek komunitas
+  (⚠️ resmi UNVERIFIED)
+- [x] Dokumentasi 32 dokumen (`docs/00`–`docs/31`) + `CANONICAL-CONSTANTS.md`
+  + `PROGRESS.md`, saling konsisten (audit lintas dokumen)
+- [x] 6 config JSON valid: gifts, pranks, game_rules, cooldowns, teams,
+  performance (gift masih placeholder `UNVERIFIED_GIFT_ID`, `enabled:false`)
+- [x] Git lokal rapi (branch `main`, `.gitignore`, commit per tahap)
+- [x] `SETUP.md` — cara jalan di PC Windows dari nol
+- [ ] Push ke GitHub ⏳ menunggu Sean membuat repo `troll-wars` di
+  github.com/xam-eth dan memilihnya lewat Select repositories
+  (integrasi Muse tidak bisa membuat repo baru, ditolak 403)
+
+## Prototype design web — selesai (validasi design)
+
+- [x] Arena party merah/biru + 8 sprite avatar karakter proper (4 RED, 4 BLUE)
+- [x] 12 prank tampil sebagai efek visual (kepala raksasa, badut, hujan tomat,
+  busa, jaring, gravitasi terbalik, dll.)
+- [x] Fase pertandingan jalan otomatis + panel simulasi + mode siaran `?live=1`
+- [x] Live di https://troll-wars-xam10.vercel.app/ + QA visual (safe area,
+  banner, like meter, anti-tumpuk avatar)
+- [ ] Verdict visual final Sean atas sprite avatar ⏳
+- [ ] Skor prototype diganti formula 30/30/25/15 + voting (sekarang skor
+  sederhana; formula penuh dikerjakan di Godot Phase 3)
+
+## Phase 0 — Environment Validation (±40%)
+
+- [x] Toolchain terbukti di mesin build: Node 24, Godot 4.4 headless jalan
+- [ ] Fixture TikFinity aktual direkam di PC Sean saat LIVE test ⏳⚠️
+  (prosedur: `docs/10_TIKFINITY_INTEGRATION.md`)
+- [ ] Schema payload TikFinity dikunci dari fixture nyata (nama field,
+  gift ID/nama/harga, streak, autentikasi) ⚠️
+- [ ] Dokumen 10/12/13 direvisi dari fixture, label UNVERIFIED dicabut
+  hanya untuk yang terbukti
+- [ ] Toolchain terpasang + terbukti di PC Windows Sean ⏳
+
+## Phase 1 — Technical Foundation (±90%)
+
+- [x] Skeleton bridge Node: server `ws://127.0.0.1:8765`, HELLO/WELCOME
+  `protocol_version "1.0"`, heartbeat PING/PONG
+- [x] Queue prioritas maks 500 / TTL 30 dtk / dedup `event_id` / rate limiting dasar
+- [x] Pipeline perintah chat (JOIN/RED/BLUE/TROLL/COUNTER/REVENGE/VOTE),
+  gift tier, like meter 500 → Community Chaos
+- [x] Simulator event tanpa TikFinity (`npm run simulate`)
+- [x] Client TikFinity defensif + reconnect backoff (parser ⚠️ UNVERIFIED)
+- [x] Skeleton Godot 4.4 portrait 1080x1920 tersambung ke bridge,
+  state BOOT/CONNECTING/IDLE/RECONNECTING/ERROR
+- [x] Test `node:test` 12/12 hijau + Godot headless end-to-end SMOKE_OK
+- [ ] Config loader penuh dari `config/*.json` di bridge + game
+- [ ] Logging sesi lengkap sesuai `docs/21_LOGGING_AND_ANALYTICS.md`
+
+## Phase 2 — Core Game (±30%)
+
+- [x] Arena portrait + avatar sprite + label username muncul saat PLAYER_JOIN
+- [x] Banner event + like meter tampil di Godot
+- [ ] Registry pemain penuh (maks 24 aktif, 12/tim, antrean, keluar/masuk)
+- [ ] Pembagian tim RED/BLUE + pasangan rivalry otomatis
+- [ ] Fase match otomatis lengkap di Godot: CHALLENGE 15 → JOIN 15 →
+  TROLL_BATTLE 45 → REVENGE 30 → FINAL_CHAOS 15 → RESULT 10 → reset
+- [ ] State machine penuh (CHALLENGE/JOIN/MATCH/REVENGE/FINAL_CHAOS/RESULT)
+
+## Phase 3 — Gameplay (0% di Godot; terbukti rasa di prototype web)
+
+- [ ] 12 prank terimplementasi di Godot (GIANT_HEAD, TINY_BODY,
+  CLOWN_TRANSFORM, SLIPPERY_FLOOR, TOMATO_RAIN, FOAM_EXPLOSION, STICKY_NET,
+  WIND_BLAST, GRAVITY_FLIP, FUNNY_FACE, SILLY_DANCE, REVERSE_CONTROL)
+- [ ] Counter + revenge dengan cooldown kanonis
+- [ ] Voting penonton (`VOTE <username>`)
+- [ ] Skor 30/30/25/15 (Challenge/Voting/Counter/Activity), gift tanpa
+  skor kemenangan
+- [ ] Leaderboard + result screen + reset otomatis antar-match
+- [ ] Balancing gift economy (tier 1–4, cooldown 5/10/20/45 dtk) — butuh
+  data LIVE nyata, bukan tebakan
+
+## Phase 4 — TikTok Integration (0%, gerbangnya Phase 0)
+
+- [ ] Event nyata TikFinity → normalisasi → queue → game, end-to-end ⚠️
+- [ ] Mapping gift nyata ke tier/aksi di `config/gifts.json` ⚠️
+- [ ] Dedup + rate limiting terbukti di beban event nyata (100 gift
+  bersamaan, spam JOIN, dll.)
+- [ ] Anti-abuse multi-akun + moderasi username/komentar
+  (`docs/22_SECURITY_AND_ABUSE_PREVENTION.md`)
+- [ ] Recovery: TikFinity putus di tengah match, queue tidak hilang
+
+## Phase 5 — UI/Effects (0%)
+
+- [ ] UI final portrait + safe area + keterbacaan layar kecil
+- [ ] Efek prank final + polish visual
+- [ ] Aset 3D final (sekarang sprite 2D dari prototype)
+- [ ] Audio **diegetic** (suara dunia game: cipratan tomat, terpeleset,
+  meriam busa, sorakan penonton) — ⏳ Sean: "nanti saja" (26 Des 2026)
+- [ ] Audio **non-diegetic** (musik latar, announcer/voice di luar dunia
+  game) — ⏳ Sean: "nanti saja" (26 Des 2026)
+
+## Phase 6 — Testing (±20%)
+
+- [x] Test otomatis bridge (handshake, queue, normalizer) 12/12
+- [x] Smoke test Godot headless melawan simulator
+- [ ] Soak test + simulasi beban event (burst, spam, fase berganti saat gift)
+- [ ] Uji di Windows Sean (jendela Godot, performa, firewall) ⏳
+- [ ] LIVE test terkendali dengan penonton nyata ⏳⚠️
+
+## Phase 7 — Production (0%)
+
+- [ ] Build rilis Godot untuk Windows
+- [ ] Setup OBS / TikTok LIVE Studio 1080x1920 terbukti ⏳
+- [ ] Runbook operasional LIVE (urutan start, pemulihan, pemantauan)
+- [ ] Uji LIVE nyata penuh + evaluasi retention/gift, lalu iterasi balancing
+
+## Urutan berikutnya yang disarankan
+
+1. ⏳ Sean buat + pilih repo GitHub `troll-wars` → push semua history.
+2. ⏳ Fixture TikFinity di PC Sean (Phase 0) — membuka Phase 4.
+3. Phase 2–3: gameplay Godot penuh (fase match, 12 prank, skor, voting).
+4. Audio diegetic + non-diegetic saat Sean bilang lanjut.
+5. Phase 6–7: uji Windows/OBS, LIVE test, balancing dari data nyata.

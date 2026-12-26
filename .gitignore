@@ -1,0 +1,22 @@
+# Node
+node_modules/
+npm-debug.log*
+# Godot
+game/.godot/
+game/*.import
+*.tmp
+# Env & secrets
+.env
+.env.*
+!.env.example
+# Logs & runtime
+logs/
+*.log
+bridge/fixtures/raw/*.private.json
+# OS
+.DS_Store
+Thumbs.db
+
+# Tambahan persiapan push
+**/.godot/
+*.private.json

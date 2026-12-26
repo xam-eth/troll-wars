@@ -1,0 +1,23 @@
+{
+  "_comment": "Cooldown kanonis TROLL WARS (detik). Join 5/pemain, prank 8/pengirim, counter window 5, revenge 1x/fase/pemain, gift tier 5/10/20/45, like meter cooldown 60.",
+  "counter_window_seconds": 5,
+  "gift_tier_cooldown_seconds": {
+    "tier_1": 5,
+    "tier_2": 10,
+    "tier_3": 20,
+    "tier_4": 45
+  },
+  "join_cooldown_seconds_per_player": 5,
+  "like_meter": {
+    "cooldown_seconds": 60,
+    "likes_to_trigger": 500,
+    "reset_after_trigger": true
+  },
+  "prank_cooldown_seconds_per_sender": 8,
+  "protocol_version": "1.0",
+  "revenge_max_per_phase_per_player": 1,
+  "vote": {
+    "one_active_vote_per_viewer": true,
+    "revote_replaces_previous": true
+  }
+}

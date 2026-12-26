@@ -1,0 +1,20 @@
+{
+  "dependencies": {
+    "ws": "^8.0.0"
+  },
+  "description": "TROLL WARS Node.js event bridge: TikFinity (UNVERIFIED) / simulator -> priority queue -> Godot WebSocket protocol 1.0 on ws://127.0.0.1:8765",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "license": "UNLICENSED",
+  "main": "src/index.js",
+  "name": "troll-wars-bridge",
+  "private": true,
+  "scripts": {
+    "simulate": "node src/index.js --simulate --no-tikfinity",
+    "start": "node src/index.js",
+    "test": "node --test \"../tests/*.test.js\""
+  },
+  "type": "commonjs",
+  "version": "0.1.0"
+}
