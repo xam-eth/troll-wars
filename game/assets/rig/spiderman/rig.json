@@ -1,0 +1,182 @@
+{
+ "rig_height": 300.0,
+ "display_height": 150,
+ "parts": {
+  "head": {
+   "file": "head.png",
+   "z": 6,
+   "pivot_rig": [
+    40.0,
+    94.7
+   ],
+   "offset_in_part": [
+    39.5,
+    94.7
+   ],
+   "size": [
+    88,
+    107
+   ]
+  },
+  "torso": {
+   "file": "torso.png",
+   "z": 3,
+   "pivot_rig": [
+    43.6,
+    180.9
+   ],
+   "offset_in_part": [
+    30.7,
+    88.8
+   ],
+   "size": [
+    61,
+    100
+   ]
+  },
+  "arm_far_upper": {
+   "file": "arm_far_upper.png",
+   "z": 1,
+   "pivot_rig": [
+    69.6,
+    145.0
+   ],
+   "offset_in_part": [
+    9.9,
+    10.8
+   ],
+   "size": [
+    14,
+    43
+   ]
+  },
+  "arm_far_fore": {
+   "file": "arm_far_fore.png",
+   "z": 1,
+   "pivot_rig": [
+    70.5,
+    173.7
+   ],
+   "offset_in_part": [
+    10.8,
+    7.2
+   ],
+   "size": [
+    19,
+    40
+   ]
+  },
+  "arm_near_upper": {
+   "file": "arm_near_upper.png",
+   "z": 7,
+   "pivot_rig": [
+    24.8,
+    112.7
+   ],
+   "offset_in_part": [
+    11.8,
+    13.6
+   ],
+   "size": [
+    31,
+    80
+   ]
+  },
+  "arm_near_fore": {
+   "file": "arm_near_fore.png",
+   "z": 8,
+   "pivot_rig": [
+    27.5,
+    171.9
+   ],
+   "offset_in_part": [
+    14.0,
+    9.0
+   ],
+   "size": [
+    33,
+    52
+   ]
+  },
+  "leg_far_thigh": {
+   "file": "leg_far_thigh.png",
+   "z": 1,
+   "pivot_rig": [
+    58.9,
+    191.6
+   ],
+   "offset_in_part": [
+    25.8,
+    14.4
+   ],
+   "size": [
+    38,
+    72
+   ]
+  },
+  "leg_far_shin": {
+   "file": "leg_far_shin.png",
+   "z": 1,
+   "pivot_rig": [
+    59.7,
+    249.0
+   ],
+   "offset_in_part": [
+    30.5,
+    10.8
+   ],
+   "size": [
+    45,
+    54
+   ]
+  },
+  "leg_near_thigh": {
+   "file": "leg_near_thigh.png",
+   "z": 4,
+   "pivot_rig": [
+    40.0,
+    184.4
+   ],
+   "offset_in_part": [
+    17.9,
+    10.8
+   ],
+   "size": [
+    40,
+    76
+   ]
+  },
+  "leg_near_shin": {
+   "file": "leg_near_shin.png",
+   "z": 5,
+   "pivot_rig": [
+    38.2,
+    245.5
+   ],
+   "offset_in_part": [
+    20.1,
+    10.8
+   ],
+   "size": [
+    53,
+    65
+   ]
+  },
+  "weapon_web": {
+   "file": "weapon_web.png",
+   "z": 9,
+   "pivot_rig": [
+    27.5,
+    171.9
+   ],
+   "offset_in_part": [
+    36.0,
+    36.0
+   ],
+   "size": [
+    72,
+    72
+   ]
+  }
+ }
+}

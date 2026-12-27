@@ -16,7 +16,17 @@ klaim terukur.
   Sean memilih **Duel 5 Jalur, uji rig Iron Man dulu** (27 Des 2026).
 - [x] Gerbang 1 rig Iron Man: Sean bilang "Rig proper, lanjut battle 1v1"
   (27 Des 2026).
-- [ ] ⏳ Gerbang 2 battle 1v1 SELESAI dibangun, menunggu verdict Sean:
+- [x] Gerbang 2 battle 1v1: Sean bilang "Battle sudah benar, lanjut 5v5"
+  (27 Des 2026).
+- [ ] ⏳ Gerbang 3 Duel 5 Jalur SELESAI dibangun, menunggu verdict Sean:
+  rig 8 karakter lengkap (Thor palu, Hulk tinju, Widow baton, Spider-Man
+  jaring, Strange lingkaran sihir, Panther cakar + Iron Man/Captain),
+  5 jalur 5v5 petarung 150px + 10 pendukung 100px = 20 karakter,
+  ronde Masuk 15/Duel 60/Balas Dendam 30/Final Chaos Boss Doom 20/Hasil 10
+  + leaderboard, demo AI vs AI, panel host tersembunyi
+  (`game/scenes/Battle5Lane.tscn`). TikFinity/bridge event asli BELUM
+  disambungkan (tahap berikutnya), web tidak di-deploy ulang.
+- [x] Gerbang 2 battle 1v1 (detail):
   rig Captain America (perisai di lengan) memakai rig/animasi bersama
   `game/scripts/fighter_rig.gd`, satu jalur portrait, kristal merah kiri /
   biru kanan, SERANG dash+pukul/proyektil, TAHAN perisai jadi serangan
