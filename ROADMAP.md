@@ -14,10 +14,16 @@ klaim terukur.
   27 Des 2026 08:02 WITA (karakter terlalu besar, tidak jelas main
   apa, goyang tanpa rig). Perencanaan ulang `PLAN-BATTLE-RIG.md`.
   Sean memilih **Duel 5 Jalur, uji rig Iron Man dulu** (27 Des 2026).
-- [ ] ⏳ Gerbang 1 rig Iron Man SELESAI dibangun, menunggu verdict
-  Sean: cutout 11 potongan Skeleton2D/Bone2D + AnimationTree, 9
-  animasi, tampil 150px (`game/scenes/RigIronMan.tscn`). Battle
-  1v1/5 jalur TIDAK dibangun sebelum Sean bilang proper.
+- [x] Gerbang 1 rig Iron Man: Sean bilang "Rig proper, lanjut battle 1v1"
+  (27 Des 2026).
+- [ ] ⏳ Gerbang 2 battle 1v1 SELESAI dibangun, menunggu verdict Sean:
+  rig Captain America (perisai di lengan) memakai rig/animasi bersama
+  `game/scripts/fighter_rig.gd`, satu jalur portrait, kristal merah kiri /
+  biru kanan, SERANG dash+pukul/proyektil, TAHAN perisai jadi serangan
+  balik, KO/respawn 5 dtk, serang kristal, demo AI vs AI + kontrol host
+  keyboard (A/S/K/L, panel H tidak di layar siaran)
+  (`game/scenes/Battle1v1.tscn`). 5 jalur/20 karakter/HUD ronde penuh/
+  TikFinity TIDAK dibangun sebelum Sean bilang battle ini benar.
 
 - [x] Garis rivalry visual DIHILANGKAN dari prototype + Godot atas
   keputusan Sean sesudah melihat live (27 Des 2026). Sistem personal
