@@ -10,13 +10,14 @@ klaim terukur.
 
 ## Keputusan visual Sean — 27 Des 2026
 
-- [ ] ⏳ Tampilan battle sekarang DITOLAK Sean dari screenshot HP
-  27 Des 2026 08:02 WITA: karakter terlalu besar (8 sudah penuh),
-  tidak jelas main apa, bukan battle sungguhan, karakter goyang tanpa
-  rig. Perencanaan ulang di `PLAN-BATTLE-RIG.md`: rekomendasi Duel
-  5 Jalur Hancurkan Kristal, karakter 150px, rig cutout Skeleton2D,
-  gerbang verdict Sean tiap tahap mulai rig 1 karakter. Menunggu
-  pilihan konsep Sean sebelum bangun.
+- [x] Tampilan battle lama DITOLAK Sean dari screenshot HP
+  27 Des 2026 08:02 WITA (karakter terlalu besar, tidak jelas main
+  apa, goyang tanpa rig). Perencanaan ulang `PLAN-BATTLE-RIG.md`.
+  Sean memilih **Duel 5 Jalur, uji rig Iron Man dulu** (27 Des 2026).
+- [ ] ⏳ Gerbang 1 rig Iron Man SELESAI dibangun, menunggu verdict
+  Sean: cutout 11 potongan Skeleton2D/Bone2D + AnimationTree, 9
+  animasi, tampil 150px (`game/scenes/RigIronMan.tscn`). Battle
+  1v1/5 jalur TIDAK dibangun sebelum Sean bilang proper.
 
 - [x] Garis rivalry visual DIHILANGKAN dari prototype + Godot atas
   keputusan Sean sesudah melihat live (27 Des 2026). Sistem personal
