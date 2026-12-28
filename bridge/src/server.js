@@ -11,7 +11,8 @@ const GODOT_TO_BRIDGE = ['HELLO', 'PING', 'PONG', 'ACK', 'ERROR', 'MATCH_STATE',
 
 class GameWebSocketServer extends EventEmitter {
   constructor({ host = BRIDGE_HOST, port = BRIDGE_PORT, logger, queue,
-    heartbeatMs = 10000, helloTimeoutMs = 10000, getTikFinityStatus = () => 'disconnected' } = {}) {
+    heartbeatMs = 10000, helloTimeoutMs = 10000, getTikFinityStatus = () => 'disconnected',
+    getBattleSnapshot = null } = {}) {
     super();
     this.host = host;
     this.port = port;
@@ -20,6 +21,10 @@ class GameWebSocketServer extends EventEmitter {
     this.heartbeatMs = heartbeatMs;
     this.helloTimeoutMs = helloTimeoutMs;
     this.getTikFinityStatus = getTikFinityStatus;
+    // Duel 5 Jalur roster snapshot (pipeline -> battle.js); null in legacy
+    // mode, where WELCOME/MATCH_STATE still carry battle_players: [] so
+    // Godot can read the field unconditionally (additive, protocol 1.0).
+    this.getBattleSnapshot = getBattleSnapshot;
     this.wss = null;
     this.session = null; // { ws, session_id, ready, lastPongAt, helloTimer }
     this.heartbeatTimer = null;
@@ -138,16 +143,19 @@ class GameWebSocketServer extends EventEmitter {
     session.session_id = newEventId('sess');
     session.ready = true;
     session.lastPongAt = Date.now();
+    const battle = this.battleSnapshotFields();
     this.sendRaw(session.ws, makeMessage('WELCOME', {
       session_id: session.session_id,
       server: 'troll-wars-bridge',
       server_version: '0.1.0',
       server_time: new Date().toISOString(),
       tikfinity_status: this.getTikFinityStatus(),
+      ...battle,
     }));
     this.sendRaw(session.ws, makeMessage('MATCH_STATE', {
       ...this.matchState,
       tikfinity_status: this.getTikFinityStatus(),
+      ...battle,
     }));
     this.logger?.info('godot_handshake_complete', {
       session_id: session.session_id, client_version: msg.payload.client_version || null,
@@ -155,6 +163,23 @@ class GameWebSocketServer extends EventEmitter {
     this.startHeartbeat();
     this.pumpQueue();
     this.emit('godotConnected', session.session_id);
+  }
+
+  // battle_players (+ battle_like/battle_waitlist in battle mode) for the
+  // handshake snapshot. A throwing callback must never break HELLO.
+  battleSnapshotFields() {
+    try {
+      const snap = this.getBattleSnapshot ? this.getBattleSnapshot() : null;
+      if (snap && Array.isArray(snap.battle_players)) {
+        const fields = { battle_players: snap.battle_players };
+        if (snap.battle_like) fields.battle_like = snap.battle_like;
+        if (snap.battle_waitlist !== undefined) fields.battle_waitlist = snap.battle_waitlist;
+        return fields;
+      }
+    } catch (err) {
+      this.logger?.warn('battle_snapshot_failed', { error: String(err && err.message) });
+    }
+    return { battle_players: [] };
   }
 
   // Enqueue a game event for Godot; delivered now if a session is ready,

@@ -50,6 +50,20 @@ function canonicalConfig() {
       activityMaxPoints: C.ACTIVITY_MAX_POINTS,
     },
     antiAbuse: structuredClone(DEFAULT_ANTI_ABUSE),
+    // Duel 5 Jalur tunables (config/cooldowns.json "battle"); canonical
+    // fallback from constants.js, see bridge/src/battle.js.
+    battle: {
+      lanes: C.BATTLE_LANES,
+      mainPerTeam: C.BATTLE_MAIN_PER_TEAM,
+      supportPerTeam: C.BATTLE_SUPPORT_PER_TEAM,
+      serangCooldownSeconds: C.BATTLE_SERANG_COOLDOWN_SECONDS,
+      tahanCooldownSeconds: C.BATTLE_TAHAN_COOLDOWN_SECONDS,
+      likeChaosCooldownSeconds: C.BATTLE_LIKE_CHAOS_COOLDOWN_SECONDS,
+      unknownGiftPerSenderCooldownSeconds: C.BATTLE_UNKNOWN_GIFT_PER_SENDER_COOLDOWN_SECONDS,
+      unknownGiftGlobalCooldownSeconds: C.BATTLE_UNKNOWN_GIFT_GLOBAL_COOLDOWN_SECONDS,
+      noticeCooldownSeconds: C.BATTLE_NOTICE_COOLDOWN_SECONDS,
+      likeCountCap: C.LIKE_TARGET,
+    },
     sources: {}, // file -> 'loaded' | 'fallback'
   };
 }
@@ -167,6 +181,25 @@ function loadConfig({ dir = DEFAULT_CONFIG_DIR, logger } = {}) {
       cfg.likeTarget = Math.floor(positive(cooldowns.like_meter.likes_to_trigger, cfg.likeTarget));
       cfg.cooldowns.likeCooldown = nonNegative(cooldowns.like_meter.cooldown_seconds, cfg.cooldowns.likeCooldown);
     }
+    if (cooldowns.battle && typeof cooldowns.battle === 'object') {
+      const b = cooldowns.battle;
+      const setBattle = (key, target, integer = false) => {
+        if (b[key] === undefined) return;
+        const v = nonNegative(b[key], null);
+        if (v !== null) cfg.battle[target] = integer ? Math.max(1, Math.floor(v)) : v;
+        else warn(`cooldowns.battle.${key}`, b[key]);
+      };
+      setBattle('lanes', 'lanes', true);
+      setBattle('main_per_team', 'mainPerTeam', true);
+      setBattle('support_per_team', 'supportPerTeam', true);
+      setBattle('serang_cooldown_seconds_per_player', 'serangCooldownSeconds');
+      setBattle('tahan_cooldown_seconds_per_player', 'tahanCooldownSeconds');
+      setBattle('like_chaos_cooldown_seconds', 'likeChaosCooldownSeconds');
+      setBattle('unknown_gift_per_sender_cooldown_seconds', 'unknownGiftPerSenderCooldownSeconds');
+      setBattle('unknown_gift_global_cooldown_seconds', 'unknownGiftGlobalCooldownSeconds');
+      setBattle('notice_cooldown_seconds', 'noticeCooldownSeconds');
+      setBattle('like_count_cap_per_event', 'likeCountCap', true);
+    }
   }
 
   const teams = readJson(dir, 'teams.json', logger, cfg.sources);
@@ -218,10 +251,14 @@ function loadConfig({ dir = DEFAULT_CONFIG_DIR, logger } = {}) {
         // Placeholder safety: disabled or UNVERIFIED mappings never fire.
         if (g.enabled === true && typeof g.gift_id === 'string' &&
             g.gift_id && g.gift_id !== 'UNVERIFIED_GIFT_ID') {
-          cfg.giftMappings.push({
+          const mapping = {
             gift_id: g.gift_id, tier: g.tier,
             prank_id: C.PRANKS.includes(g.prank_id) ? g.prank_id : null,
-          });
+          };
+          // Battle per-gift cooldown override; absent = tier cooldown.
+          const giftCooldown = nonNegative(g.cooldown_seconds, null);
+          if (giftCooldown !== null) mapping.cooldown_seconds = giftCooldown;
+          cfg.giftMappings.push(mapping);
         }
       }
     }

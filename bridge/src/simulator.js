@@ -111,15 +111,80 @@ function buildSimulatedEvents() {
   return buildSimulatedScript().map((step) => step.event);
 }
 
-// Plays the script through the pipeline. speed = match-seconds per real
+// --- Duel 5 Jalur battle simulator -----------------------------------------
+// Scripted normalized events (our invented sim_* viewers, not TikFinity
+// payloads): 10 JOIN (5 RED main + 5 BLUE main), one follow into support,
+// SERANG/TAHAN alternating (aliases TROLL/COUNTER included once), likes
+// reaching 500 = chaos, simulated gifts tier 1-4, one unknown gift (the
+// generic tier-1 tomato_rain path). Times are script-seconds; run it with
+// the same speed as the bridge TW_SPEED so battle cooldowns line up.
+function buildBattleSimulatedScript() {
+  const script = [];
+  const chat = (at, user, text) => script.push({
+    at, event: { source: 'simulator', type: 'chat', received_at: new Date().toISOString(), user, data: { text } },
+  });
+  const follow = (at, user) => script.push({
+    at, event: { source: 'simulator', type: 'follow', received_at: new Date().toISOString(), user, data: {} },
+  });
+  const like = (at, user, count) => script.push({
+    at, event: { source: 'simulator', type: 'like', received_at: new Date().toISOString(), user, data: { count } },
+  });
+  const giftTier = (at, user, tier) => script.push({
+    at,
+    event: {
+      source: 'simulator', type: 'gift', received_at: new Date().toISOString(), user,
+      data: {
+        gift_key: `SIMULATED_TIER_${tier}`, gift_label: `Simulated tier ${tier} gift`,
+        simulated_tier: tier, count: 1,
+      },
+    },
+  });
+  const giftUnknown = (at, user) => script.push({
+    at,
+    event: {
+      source: 'simulator', type: 'gift', received_at: new Date().toISOString(), user,
+      data: { gift_key: 'SIMULATED_UNKNOWN_GIFT', gift_label: 'Gift simulasi tak dikenal', count: 1 },
+    },
+  });
+  const red = [1, 2, 3, 4, 5].map((n) => ({ id: `sim_battle_red_${n}`, username: `SimMerah${n}` }));
+  const blue = [1, 2, 3, 4, 5].map((n) => ({ id: `sim_battle_blue_${n}`, username: `SimBiru${n}` }));
+  const supporter = { id: 'sim_battle_support_1', username: 'SimPendukung' };
+  const sultan = { id: 'sim_battle_sultan', username: 'SimSultan' };
+
+  // 10 JOIN: main rows fill lane 0-4 on both teams.
+  red.forEach((user, i) => chat(0.5 + i, user, 'RED'));
+  blue.forEach((user, i) => chat(1 + i, user, 'BLUE'));
+  follow(6, supporter); // -> support slot
+  // SERANG/TAHAN bergantian per jalur; alias TROLL/COUNTER dicoba sekali.
+  for (let lane = 0; lane < 5; lane += 1) {
+    chat(7 + lane * 2, red[lane], lane === 0 ? 'TROLL' : 'SERANG');
+    chat(8 + lane * 2, blue[lane], lane === 0 ? 'COUNTER' : 'TAHAN');
+  }
+  chat(18, supporter, 'SERANG'); // support ikut menyerang dari belakang
+  like(19, red[0], 250);
+  like(20, blue[0], 250); // 500 -> BATTLE_LIKE chaos, meter reset
+  giftTier(22, red[1], 1);
+  giftTier(24, blue[1], 2);
+  giftTier(27, sultan, 3);
+  giftTier(31, { id: 'sim_battle_sultan_2', username: 'SimSultanDua' }, 4);
+  giftUnknown(34, { id: 'sim_battle_unknown_sender', username: 'SimPengirimGift' });
+  chat(36, red[0], 'SERANG'); // cooldown 2 dtk sudah lewat
+  chat(37, blue[0], 'TAHAN');
+  return script.sort((a, b) => a.at - b.at);
+}
+
+function buildBattleSimulatedEvents() {
+  return buildBattleSimulatedScript().map((step) => step.event);
+}
+
+// Plays a script through the pipeline. speed = script-seconds per real
 // second (TW_SIM_SPEED). Legacy delayMs maps to speed=1000/delayMs.
 // Returns a cancel function.
-function runSimulator(pipeline, { speed, delayMs, logger, onDone } = {}) {
+function runScript(pipeline, script, { speed, delayMs, logger, onDone, label } = {}) {
   const effectiveSpeed = speed > 0 ? speed : (delayMs > 0 ? 1000 / delayMs : 1);
-  const script = buildSimulatedScript();
   const timers = [];
   let cancelled = false;
-  logger?.info('simulator_started', { events: script.length, speed: effectiveSpeed });
+  logger?.info('simulator_started', { events: script.length, speed: effectiveSpeed, label: label || 'legacy' });
   for (const step of script) {
     const timer = setTimeout(() => {
       if (!cancelled) pipeline.handleNormalized(step.event);
@@ -130,7 +195,7 @@ function runSimulator(pipeline, { speed, delayMs, logger, onDone } = {}) {
   const lastAt = script.length ? script[script.length - 1].at : 0;
   const doneTimer = setTimeout(() => {
     if (cancelled) return;
-    logger?.info('simulator_finished', { events: script.length });
+    logger?.info('simulator_finished', { events: script.length, label: label || 'legacy' });
     if (onDone) onDone();
   }, ((lastAt + 1) * 1000) / effectiveSpeed);
   doneTimer.unref?.();
@@ -138,4 +203,15 @@ function runSimulator(pipeline, { speed, delayMs, logger, onDone } = {}) {
   return () => { cancelled = true; timers.forEach(clearTimeout); };
 }
 
-module.exports = { buildSimulatedEvents, buildSimulatedScript, runSimulator };
+function runSimulator(pipeline, options = {}) {
+  return runScript(pipeline, buildSimulatedScript(), { ...options, label: 'legacy' });
+}
+
+function runBattleSimulator(pipeline, options = {}) {
+  return runScript(pipeline, buildBattleSimulatedScript(), { ...options, label: 'battle' });
+}
+
+module.exports = {
+  buildSimulatedEvents, buildSimulatedScript, runSimulator,
+  buildBattleSimulatedEvents, buildBattleSimulatedScript, runBattleSimulator,
+};

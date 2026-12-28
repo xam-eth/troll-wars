@@ -3,7 +3,7 @@
 Checklist yang sudah dan belum dikerjakan, mengikuti fase
 `docs/27_IMPLEMENTATION_ROADMAP.md` dan keadaan nyata repo.
 
-**Update terakhir: 27 Desember 2026.**
+**Update terakhir: 28 Desember 2026.**
 Penanda: ⏳ = menunggu Sean · ⚠️ = belum terverifikasi, jangan dianggap beres.
 Persentase per fase adalah perkiraan kasar dari checklist fase itu, bukan
 klaim terukur.
@@ -18,14 +18,22 @@ klaim terukur.
   (27 Des 2026).
 - [x] Gerbang 2 battle 1v1: Sean bilang "Battle sudah benar, lanjut 5v5"
   (27 Des 2026).
-- [ ] ⏳ Gerbang 3 Duel 5 Jalur SELESAI dibangun, menunggu verdict Sean:
-  rig 8 karakter lengkap (Thor palu, Hulk tinju, Widow baton, Spider-Man
-  jaring, Strange lingkaran sihir, Panther cakar + Iron Man/Captain),
-  5 jalur 5v5 petarung 150px + 10 pendukung 100px = 20 karakter,
-  ronde Masuk 15/Duel 60/Balas Dendam 30/Final Chaos Boss Doom 20/Hasil 10
-  + leaderboard, demo AI vs AI, panel host tersembunyi
-  (`game/scenes/Battle5Lane.tscn`). TikFinity/bridge event asli BELUM
-  disambungkan (tahap berikutnya), web tidak di-deploy ulang.
+- [x] Gerbang 3 Duel 5 Jalur: Sean setuju 5v5 jelas, lanjut TikFinity
+  (28 Des 2026). Rig 8 karakter lengkap, 5 jalur 5v5 petarung 150px +
+  10 pendukung 100px = 20 karakter, ronde Masuk 15/Duel 60/Balas Dendam
+  30/Final Chaos Boss Doom 20/Hasil 10 + leaderboard, demo AI vs AI,
+  panel host tersembunyi (`game/scenes/Battle5Lane.tscn`).
+- [x] Gerbang TikFinity sisi bridge SELESAI, siap uji di PC Sean
+  (28 Des 2026): mode battle (`--battle`) registry Duel 5 Jalur
+  (JOIN/RED/BLUE slot main+support, SERANG alias TROLL / TAHAN alias
+  COUNTER cooldown 2/5 dtk, auto-join saat SERANG, follow = support,
+  like 500 chaos, gift tier 1–4 `adds_win_score:false`, gift tak dikenal
+  efek generik tier 1 ber-cap), protokol aditif `BATTLE_*` 1.0 +
+  snapshot `battle_players`/`tikfinity_status`, perekam fixture
+  tersanitasi (`npm run record`), replay fixture, simulator battle,
+  `PANDUAN-TIKFINITY.md`, test 69/69 hijau. ⚠️ Fixture asli TikFinity
+  BELUM direkam: endpoint/payload/gift tetap UNVERIFIED sampai uji LIVE
+  Sean + fixture terkirim (Phase 0/4 di bawah).
 - [x] Gerbang 2 battle 1v1 (detail):
   rig Captain America (perisai di lengan) memakai rig/animasi bersama
   `game/scripts/fighter_rig.gd`, satu jalur portrait, kristal merah kiri /
@@ -84,8 +92,10 @@ klaim terukur.
 ## Phase 0 — Environment Validation (±40%)
 
 - [x] Toolchain terbukti di mesin build: Node 24, Godot 4.4 headless jalan
+- [x] Perekam fixture tersanitasi + replay + panduan uji siap
+  (28 Des 2026: `bridge/src/fixture.js`, `PANDUAN-TIKFINITY.md`)
 - [ ] Fixture TikFinity aktual direkam di PC Sean saat LIVE test ⏳⚠️
-  (prosedur: `docs/10_TIKFINITY_INTEGRATION.md`)
+  (prosedur: `PANDUAN-TIKFINITY.md`, `docs/10_TIKFINITY_INTEGRATION.md`)
 - [ ] Schema payload TikFinity dikunci dari fixture nyata (nama field,
   gift ID/nama/harga, streak, autentikasi) ⚠️
 - [ ] Dokumen 10/12/13 direvisi dari fixture, label UNVERIFIED dicabut
@@ -103,7 +113,7 @@ klaim terukur.
 - [x] Client TikFinity defensif + reconnect backoff (parser ⚠️ UNVERIFIED)
 - [x] Skeleton Godot 4.4 portrait 1080x1920 tersambung ke bridge,
   state BOOT/CONNECTING/IDLE/RECONNECTING/ERROR
-- [x] Test `node:test` 54/54 hijau (skor/voting/match + config/challenge/audio +
+- [x] Test `node:test` 69/69 hijau (skor/voting/match + config/challenge/audio +
   anti-abuse/beban + regresi balancing simulasi) +
   Godot headless end-to-end satu match penuh SMOKE_OK (TW_SPEED=20)
 - [x] Config loader penuh dari `config/*.json` di bridge
@@ -142,10 +152,15 @@ klaim terukur.
   30/30/25/15 tidak diubah. Laporan: `BALANCING-REPORT.md`.
   Balancing final tetap wajib diuji dari data LIVE nyata.
 
-## Phase 4 — TikTok Integration (0%, gerbangnya Phase 0)
+## Phase 4 — TikTok Integration (bridge siap uji, gerbangnya fixture Phase 0)
 
-- [ ] Event nyata TikFinity → normalisasi → queue → game, end-to-end ⚠️
+- [x] Sisi bridge Duel 5 Jalur: event ternormalisasi → registry battle →
+  queue prioritas → protokol `BATTLE_*` Godot, simulator + replay +
+  perekam fixture teruji (28 Des 2026)
+- [ ] Event nyata TikFinity → normalisasi → queue → game, end-to-end di
+  PC Sean ⚠️ (menunggu fixture asli + uji LIVE)
 - [ ] Mapping gift nyata ke tier/aksi di `config/gifts.json` ⚠️
+  (sementara gift tak dikenal = efek generik tier 1 ber-cap di mode battle)
 - [x] Dedup + rate limiting teruji beban simulasi (100 gift bersamaan,
   50 JOIN, spam TROLL, prank menumpuk, fase berganti saat gift antre);
   bukti beban event nyata menunggu fixture Phase 0
@@ -173,7 +188,7 @@ klaim terukur.
 
 ## Phase 6 — Testing (±20%)
 
-- [x] Test otomatis bridge 54/54 (handshake, queue, normalizer, match,
+- [x] Test otomatis bridge 69/69 (handshake, queue, normalizer, match,
   config/challenge/audio, anti-abuse/beban, balancing simulasi)
 - [x] Smoke test Godot headless melawan simulator
 - [x] Simulasi beban event (burst, spam, fase berganti saat gift) di
@@ -191,7 +206,9 @@ klaim terukur.
 ## Urutan berikutnya yang disarankan
 
 1. ✅ Repo GitHub `troll-wars` dibuat Sean + terpush 2026-12-26 (gambar via assets-b64 + script decode).
-2. ⏳ Fixture TikFinity di PC Sean (Phase 0) — membuka Phase 4.
+2. ⏳ Uji LIVE TikFinity + fixture di PC Sean mengikuti
+   `PANDUAN-TIKFINITY.md` (Phase 0) — bridge battle sudah siap uji,
+   fixture asli yang membuka penguncian schema/mapping gift Phase 4.
 3. ✅ Phase 2–3: gameplay penuh (fase match, 12 prank, skor 30/30/25/15,
    voting, counter, revenge, gift tier, leaderboard/result, reset) —
    sumber kebenaran bridge MatchEngine, Godot renderer. Challenge final

@@ -11,8 +11,15 @@
       "TROLL",
       "COUNTER",
       "REVENGE",
-      "VOTE"
+      "VOTE",
+      "SERANG",
+      "TAHAN"
     ],
+    "battle_aliases": {
+      "TROLL": "SERANG",
+      "COUNTER": "TAHAN",
+      "_comment": "Mode Duel 5 Jalur: SERANG (alias TROLL) menyerang, TAHAN (alias COUNTER) bertahan/serangan balik. JOIN tanpa tim = tim paling sedikit, RED/BLUE = preferensi tim, follow = slot pendukung."
+    },
     "prefix_required": false,
     "vote_syntax": "VOTE <username>",
     "challenge_answer": "ketik kata jawaban langsung di komen saat fase CHALLENGE"

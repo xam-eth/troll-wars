@@ -5,9 +5,14 @@ extends Node2D
 ## perintah JOIN/SERANG/TAHAN, ronde Masuk 15 -> Duel 60 -> Balas Dendam 30
 ## -> Final Chaos Boss Doom 20 -> Hasil 10. Demo AI vs AI jalan sendiri;
 ## host: A/S tim merah, K/L tim biru, D demo, H panel host, R reset.
-## Panel host TIDAK di layar siaran. TikFinity/bridge belum disambungkan.
+## Panel host TIDAK di layar siaran. Bridge WebSocket ws://127.0.0.1:8765
+## (PC saja; web = demo AI, bridge nonaktif, LIVE beneran tetap di PC).
+## Pemain asli dari bridge menggantikan nama contoh di slotnya dan TIDAK
+## dikendalikan AI demo; gift/like penonton = prank visual TANPA damage.
 ## Bukti: -- --frames=/dir --shots=/dir (durasi fase dipercepat proporsional,
 ## timer HUD tetap menampilkan detik rencana) | --smoke (time_scale 20).
+## --no-bridge mematikan bridge; --bridge=ws://... mengganti alamatnya.
+## --smoke/--frames otomatis tanpa bridge kecuali --bridge= disebut eksplisit.
 
 const LANE_Y := [600.0, 800.0, 1000.0, 1200.0, 1400.0]
 const CRYSTAL_X := [105.0, 975.0]
@@ -126,9 +131,23 @@ var frame_count := 0
 var shots_taken := {}
 var fps_samples: Array = []
 var smoke := false
+# --- bridge (PC) / demo web ---
+var is_web := false
+var bridge_enabled := true
+var bridge_explicit := false
+var bridge_url := "ws://127.0.0.1:8765"
+var bridge_ws: WebSocketPeer = null
+var bridge_connected := false
+var bridge_hello_sent := false
+var bridge_backoff := 2.0
+var bridge_next_try := 0.0  # detik real-time (Time), bukan clock ronde
+var bridge_event_seq := 0
+var tikfinity_status := ""
+var bridge_status_label: Label
 
 func _ready() -> void:
 	rng.seed = 27012026
+	is_web = OS.has_feature("web")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--frames="):
 			frames_dir = a.trim_prefix("--frames=")
@@ -141,6 +160,18 @@ func _ready() -> void:
 		elif a == "--smoke":
 			smoke = true
 			Engine.time_scale = 20.0
+		elif a == "--no-bridge":
+			bridge_enabled = false
+		elif a.begins_with("--bridge="):
+			bridge_url = a.trim_prefix("--bridge=")
+			bridge_enabled = true
+			bridge_explicit = true
+	# Capture/smoke lama tetap deterministik tanpa bridge, kecuali alamat
+	# bridge disebut eksplisit (buat bukti status koneksi).
+	if (smoke or frames_dir != "") and not bridge_explicit:
+		bridge_enabled = false
+	if is_web:
+		bridge_enabled = false
 	_build_hud()
 	boss_node = Node2D.new()
 	boss_node.z_index = 14
@@ -151,6 +182,7 @@ func _ready() -> void:
 	_build_fighters()
 	_build_audio()
 	_build_host_panel()
+	_setup_bridge()
 	_start_phase(0)
 	_schedule(1.2, func(): _ai_team(0))
 
@@ -192,6 +224,11 @@ func _build_hud() -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, 1040)
 	cta_sub = _make_label("", Vector2(20, 1610), 30, Color(0.85, 0.92, 1),
 		HORIZONTAL_ALIGNMENT_CENTER, 1040)
+	# Status bridge/TikFinity: label kecil di strip kosong bawah CTA,
+	# tidak menimpa HUD arena. Di web ini penanda demo yang terbaca.
+	bridge_status_label = _make_label("", Vector2(20, 1668), 24,
+		Color(0.75, 0.85, 1), HORIZONTAL_ALIGNMENT_LEFT, 1040)
+	bridge_status_label.z_index = 50
 	# Panel hasil (leaderboard), sembunyi sampai fase HASIL.
 	result_panel = PanelContainer.new()
 	result_panel.position = Vector2(150, 560)
@@ -259,7 +296,7 @@ func _make_fighter(char_key: String, user_name: String, team: int, lane: int,
 		"shield_until": -1.0, "ko_until": -1.0, "attack_count": 0,
 		"bar_fg": bar_fg, "move": null, "ai_next": rng.randf_range(0.6, 2.2),
 		"name_label": name_label, "dmg_dealt": 0, "kos": 0, "was_ko": false,
-		"buff": false,
+		"buff": false, "real": false, "user_id": "",
 	}
 
 func _build_fighters() -> void:
@@ -366,8 +403,9 @@ func _team_tahan(team: int) -> void:
 func _ready_list(pool: Array, team: int) -> Array:
 	var out: Array = []
 	for f in pool:
-		if f["team"] == team and not f["busy"] and not _is_ko(f) \
-				and clock >= f["cooldown_until"]:
+		# Pemain asli hanya bergerak dari perintahnya sendiri, bukan AI/host.
+		if f["team"] == team and not f["real"] and not f["busy"] \
+				and not _is_ko(f) and clock >= f["cooldown_until"]:
 			out.append(f)
 	return out
 
@@ -658,13 +696,14 @@ func _attack(f: Dictionary) -> void:
 			_spawn_projectile(f, to_boss, target_crystal)
 			_schedule(0.4, func(): _finish_action(f)))
 
-func _tahan(f: Dictionary) -> void:
+func _tahan(f: Dictionary, force_banner := false) -> void:
 	if not _can_fight() or f["busy"] or _is_ko(f) or clock < f["cooldown_until"]:
 		return
 	f["shield_until"] = clock + 2.0
 	f["cooldown_until"] = clock + 2.6
 	f["rig"].play_anim("shield")
-	_banner("%s (%s) PASANG PERISAI!" % [f["name"], f["char"]], Color(0.6, 0.9, 1))
+	_banner("%s (%s) PASANG PERISAI!" % [f["name"], f["char"]],
+		Color(0.6, 0.9, 1), force_banner)
 	_sfx("sfx_counter_sting.wav", -14)
 	_schedule(2.0, func():
 		if not _is_ko(f) and not f["busy"] and not round_over:
@@ -802,6 +841,10 @@ func _boss_blast() -> void:
 	shake_t = 0.18
 
 func _chaos_gift() -> void:
+	# Demo saja: saat bridge tersambung, gift/like asli yang berlaku
+	# (prank visual tanpa damage, lihat _handle_bridge_gift).
+	if bridge_connected:
+		return
 	# Visual gift/like chaos: hujan tomat/busa prank, damage kecil ber-cap.
 	like_count += rng.randi_range(60, 140)
 	var alive: Array = _alive_list(-1)
@@ -898,7 +941,7 @@ func _ai_team(team: int) -> void:
 		_team_attack(team)
 
 func _ai_fighter(f: Dictionary) -> void:
-	if not demo or not _can_fight():
+	if not demo or not _can_fight() or f["real"]:
 		return
 	if f["busy"] or _is_ko(f) or clock < f["cooldown_until"]:
 		return
@@ -915,7 +958,8 @@ func _reset_round() -> void:
 	winner = -1
 	boss_active = false
 	boss_dead = false
-	like_count = 0
+	if not bridge_connected:
+		like_count = 0
 	crystal_hp = [CRYSTAL_HP, CRYSTAL_HP]
 	scheduled.clear()
 	result_panel.visible = false
@@ -945,9 +989,336 @@ func _reset_round() -> void:
 		music.play()
 	_start_phase(0)
 
+# ---------- bridge WebSocket (PC) / status demo web ----------
+
+func _bridge_now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func _setup_bridge() -> void:
+	if is_web:
+		_update_bridge_status()
+		return
+	if not bridge_enabled:
+		_update_bridge_status()
+		return
+	_bridge_connect()
+
+func _update_bridge_status() -> void:
+	if bridge_status_label == null:
+		return
+	if is_web:
+		bridge_status_label.text = "DEMO WEB — bridge nonaktif, LIVE di PC"
+		return
+	if not bridge_enabled:
+		bridge_status_label.text = "Bridge: nonaktif — demo AI"
+		return
+	var tik := ""
+	if tikfinity_status != "":
+		tik = " • TikFinity: " + tikfinity_status
+	if bridge_connected:
+		bridge_status_label.text = "Bridge: tersambung" + tik
+	elif bridge_ws != null:
+		bridge_status_label.text = "Bridge: menyambung..." + tik
+	else:
+		bridge_status_label.text = "Bridge: putus, menyambung ulang..." + tik
+
+func _bridge_connect() -> void:
+	bridge_ws = WebSocketPeer.new()
+	bridge_hello_sent = false
+	var err := bridge_ws.connect_to_url(bridge_url)
+	if err != OK:
+		bridge_ws = null
+		_bridge_schedule_reconnect()
+		return
+	_update_bridge_status()
+
+func _bridge_schedule_reconnect() -> void:
+	bridge_connected = false
+	bridge_hello_sent = false
+	bridge_next_try = _bridge_now() + bridge_backoff
+	bridge_backoff = minf(bridge_backoff * 2.0, 10.0)
+	_update_bridge_status()
+
+func _poll_bridge() -> void:
+	if is_web or not bridge_enabled:
+		return
+	if bridge_ws == null:
+		if bridge_next_try > 0.0 and _bridge_now() >= bridge_next_try:
+			bridge_next_try = 0.0
+			_bridge_connect()
+		return
+	bridge_ws.poll()
+	match bridge_ws.get_ready_state():
+		WebSocketPeer.STATE_OPEN:
+			if not bridge_hello_sent:
+				bridge_hello_sent = true
+				bridge_connected = true
+				bridge_backoff = 2.0
+				_send_bridge_envelope("HELLO",
+					{"client": "godot", "client_version": "battle-5lane"})
+				_update_bridge_status()
+				print("BRIDGE tersambung ", bridge_url)
+			while bridge_ws != null \
+					and bridge_ws.get_available_packet_count() > 0:
+				var pkt := bridge_ws.get_packet()
+				_handle_bridge_message(pkt.get_string_from_utf8())
+		WebSocketPeer.STATE_CLOSED:
+			print("BRIDGE putus code=", bridge_ws.get_close_code(),
+				" reason=", bridge_ws.get_close_reason())
+			bridge_ws = null
+			_bridge_schedule_reconnect()
+		_:
+			pass
+
+func _send_bridge_envelope(event_type: String, payload: Dictionary,
+		event_id := "") -> void:
+	if bridge_ws == null \
+			or bridge_ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return
+	bridge_event_seq += 1
+	var eid := event_id
+	if eid == "":
+		eid = "godot-%d-%d" % [Time.get_ticks_msec(), bridge_event_seq]
+	var envelope := {
+		"protocol_version": "1.0",
+		"event_id": eid,
+		"event_type": event_type,
+		"timestamp": Time.get_datetime_string_from_system(true) + "Z",
+		"payload": payload,
+	}
+	bridge_ws.send_text(JSON.stringify(envelope))
+
+func _p_str(p: Dictionary, key: String) -> String:
+	var v: Variant = p.get(key, "")
+	return "" if v == null else str(v)
+
+func _p_int(p: Dictionary, key: String, fallback: int) -> int:
+	var v: Variant = p.get(key, null)
+	if v == null:
+		return fallback
+	if typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
+		return int(v)
+	if typeof(v) == TYPE_STRING and (v as String).is_valid_int():
+		return int(v)
+	return fallback
+
+func _parse_team(p: Dictionary) -> int:
+	# 0 merah, 1 biru, -1 tidak disebut/tidak dikenal.
+	var v: Variant = p.get("team", null)
+	if typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
+		return clampi(int(v), 0, 1)
+	match str(v).strip_edges().to_upper():
+		"RED", "MERAH", "0":
+			return 0
+		"BLUE", "BIRU", "1":
+			return 1
+	return -1
+
+func _status_text(v: Variant) -> String:
+	if v == null:
+		return ""
+	if typeof(v) == TYPE_DICTIONARY:
+		var d: Dictionary = v
+		for key in ["state", "status", "connection", "connected"]:
+			if d.has(key):
+				return str(d[key])
+		return ""
+	return str(v)
+
+func _apply_tikfinity_status(p: Dictionary) -> void:
+	if p.has("tikfinity_status"):
+		var s := _status_text(p["tikfinity_status"])
+		if s != "":
+			tikfinity_status = s
+			_update_bridge_status()
+
+func _handle_bridge_message(text: String) -> void:
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var envelope: Dictionary = parsed
+	var event_type := _p_str(envelope, "event_type").to_upper()
+	var payload: Dictionary = {}
+	if typeof(envelope.get("payload", null)) == TYPE_DICTIONARY:
+		payload = envelope["payload"]
+	match event_type:
+		"WELCOME", "MATCH_STATE":
+			_apply_tikfinity_status(payload)
+			_apply_battle_players_snapshot(payload)
+			_update_bridge_status()
+		"BATTLE_PLAYER_JOIN":
+			if _apply_battle_player(payload):
+				_banner("%s masuk jalur %d!" % [
+					_p_str(payload, "username"),
+					clampi(_p_int(payload, "lane", 0), 0, 4) + 1],
+					Color(1, 0.9, 0.3), true)
+			_sfx("sfx_join_pop.wav", -10)
+		"BATTLE_COMMAND":
+			_handle_bridge_command(payload)
+		"BATTLE_GIFT":
+			_handle_bridge_gift(payload)
+		"BATTLE_LIKE":
+			_handle_bridge_like(payload)
+		"SYSTEM_NOTICE":
+			_apply_tikfinity_status(payload)
+			var msg := _p_str(payload, "message")
+			if msg != "":
+				_banner(msg, Color(0.85, 0.92, 1), true)
+		"PING":
+			_send_bridge_envelope("PONG", {}, _p_str(envelope, "event_id"))
+		_:
+			pass
+
+func _apply_battle_players_snapshot(payload: Dictionary) -> void:
+	var players: Variant = payload.get("battle_players", null)
+	if typeof(players) != TYPE_ARRAY and typeof(payload.get("state", null)) == TYPE_DICTIONARY:
+		players = (payload["state"] as Dictionary).get("battle_players", null)
+	if typeof(players) != TYPE_ARRAY:
+		return
+	for entry in players:
+		if typeof(entry) == TYPE_DICTIONARY:
+			_apply_battle_player(entry)
+
+func _slot_fighter(team: int, lane: int, slot: String) -> Dictionary:
+	var pool: Array = supports if slot.to_lower() == "support" else fighters
+	return pool[clampi(lane, 0, 4) * 2 + clampi(team, 0, 1)]
+
+func _apply_battle_player(p: Dictionary) -> bool:
+	# True bila slot berubah (pemain baru / ganti orang / ganti nama).
+	var team := _parse_team(p)
+	var username := _p_str(p, "username").strip_edges()
+	if team < 0 or username == "":
+		return false
+	var lane := clampi(_p_int(p, "lane", 0), 0, 4)
+	var f := _slot_fighter(team, lane, _p_str(p, "slot"))
+	var user_id := _p_str(p, "user_id")
+	var changed: bool = not f["real"] or f["name"] != username \
+		or (user_id != "" and f["user_id"] != user_id)
+	f["name"] = username
+	if user_id != "":
+		f["user_id"] = user_id
+	f["real"] = true
+	var shown := username
+	var max_len := 18 if f["support"] else 14
+	if shown.length() > max_len:
+		shown = shown.left(max_len - 1) + "…"
+	(f["name_label"] as Label).text = "★" + shown
+	(f["name_label"] as Label).add_theme_color_override(
+		"font_color", Color(1, 0.9, 0.35))
+	return changed
+
+func _find_real_fighter(p: Dictionary) -> Dictionary:
+	var user_id := _p_str(p, "user_id")
+	if user_id != "":
+		for f in fighters + supports:
+			if f["real"] and f["user_id"] == user_id:
+				return f
+	var team := _parse_team(p)
+	if team >= 0:
+		return _slot_fighter(team, _p_int(p, "lane", 0), _p_str(p, "slot"))
+	return {}
+
+func _handle_bridge_command(p: Dictionary) -> void:
+	var f := _find_real_fighter(p)
+	if f.is_empty():
+		return
+	# Perintah datang sebelum JOIN tercatat: tandai slotnya sekalian.
+	if not f["real"] and _p_str(p, "username") != "":
+		_apply_battle_player(p)
+	var command := _p_str(p, "command").strip_edges().to_upper()
+	if _phase_id() == "masuk":
+		_banner("%s siap di jalur %d! Komen SERANG pas duel mulai ya" % [
+			f["name"], int(f["lane"]) + 1], Color(1, 0.9, 0.3), true)
+		return
+	if not _can_fight():
+		_banner("%s, tunggu ronde berikutnya ya" % f["name"],
+			Color(0.85, 0.92, 1))
+		return
+	# _attack/_tahan sendiri yang menghormati busy/cooldown/KO.
+	match command:
+		"SERANG":
+			_attack(f)
+		"TAHAN":
+			_tahan(f, true)
+
+func _prank_burst(center: Vector2, effect: String, tier: int) -> void:
+	# Prank visual saja. Fungsi ini TIDAK menyentuh HP/KO/kristal.
+	var count := 18 + clampi(tier, 1, 4) * 8
+	match effect:
+		"foam":
+			_spawn_particles(center, Color(0.95, 0.98, 1), count)
+			_spawn_particles(center, Color(0.65, 0.85, 1), count / 2)
+			_floater(center + Vector2(0, -70), "BUSA!", Color(0.85, 0.95, 1), 46)
+		"sticky_net":
+			_spawn_particles(center, Color(0.9, 0.9, 0.85), count)
+			_spawn_particles(center, Color(0.6, 0.65, 0.6), count / 2)
+			_floater(center + Vector2(0, -70), "JARING LENGKET!",
+				Color(0.95, 0.95, 0.8), 40)
+		"chaos":
+			for c in [Color(1, 0.35, 0.3), Color(1, 0.85, 0.3),
+					Color(0.5, 0.9, 1), Color(0.7, 1, 0.5)]:
+				_spawn_particles(center, c, count / 2)
+			_floater(center + Vector2(0, -70), "CHAOS!", Color(1, 0.7, 0.4), 50)
+		_:  # tomato_rain + efek tak dikenal
+			for i in 5:
+				_spawn_particles(center + Vector2(rng.randf_range(-95, 95),
+					rng.randf_range(-150, -60)), Color(1, 0.35, 0.3), count / 3)
+			_floater(center + Vector2(0, -70), "TOMAT!", Color(1, 0.55, 0.45), 46)
+
+func _handle_bridge_gift(p: Dictionary) -> void:
+	# Gift = intervensi komedi, bukan kemenangan: tanpa damage/KO/score.
+	var effect := _p_str(p, "effect").strip_edges().to_lower()
+	if effect == "":
+		effect = "tomato_rain"
+	var tier := clampi(_p_int(p, "tier", 1), 1, 4)
+	var sender_team := _parse_team(p)
+	var lane := _p_int(p, "lane", -1)
+	var target: Dictionary
+	if sender_team >= 0 and lane >= 0:
+		target = fighters[clampi(lane, 0, 4) * 2 + (1 - sender_team)]
+	elif sender_team >= 0:
+		target = fighters[rng.randi() % 5 * 2 + (1 - sender_team)]
+	else:
+		target = fighters[rng.randi() % fighters.size()]
+	_prank_burst((target["wrap"] as Node2D).position + Vector2(0, -110),
+		effect, tier)
+	if tier >= 4:
+		shake_t = maxf(shake_t, 0.25)
+	var gift_label := _p_str(p, "gift_label")
+	if gift_label == "":
+		gift_label = effect.replace("_", " ")
+	var username := _p_str(p, "username")
+	var extra := " (gift baru!)" if bool(p.get("unknown_gift", false)) else ""
+	_banner("GIFT %s dari %s%s — prank ke %s, tanpa damage!" % [
+		gift_label, username if username != "" else "penonton", extra,
+		target["name"]], Color(1, 0.75, 0.5), true)
+	match effect:
+		"foam":
+			_sfx("sfx_prank_foam_explosion.wav", -10)
+		"sticky_net":
+			_sfx("sfx_prank_sticky_net.wav", -10)
+		"chaos":
+			_sfx("sfx_chaos.wav", -10)
+		_:
+			_sfx("sfx_prank_tomato_rain.wav", -10)
+
+func _handle_bridge_like(p: Dictionary) -> void:
+	if p.has("total"):
+		like_count = maxi(0, _p_int(p, "total", like_count))
+	elif p.has("count"):
+		like_count += maxi(0, _p_int(p, "count", 0))
+	if bool(p.get("chaos", false)):
+		# Hujan tomat semua jalur, tetap tanpa damage.
+		for lane in 5:
+			_prank_burst(Vector2(540, LANE_Y[lane] - 110), "tomato_rain", 2)
+		_banner("LIKE CHAOS! Hujan tomat semua jalur!",
+			Color(1, 0.7, 0.6), true)
+		_sfx("sfx_prank_tomato_rain.wav", -10)
+
 # ---------- loop ----------
 
 func _process(delta: float) -> void:
+	_poll_bridge()
 	fps_samples.append(Engine.get_frames_per_second())
 	if hitstop > 0:
 		hitstop -= delta
@@ -1018,7 +1389,8 @@ func _process(delta: float) -> void:
 		if clock >= chaos_next_gift:
 			chaos_next_gift = clock + 2.6
 			_chaos_gift()
-		like_count += int(delta * 22)
+		if not bridge_connected:
+			like_count += int(delta * 22)
 	# HUD
 	var shown_left: float = maxf(0.0, phase_left / phase_scale)
 	timer_label.text = "%d:%02d" % [int(shown_left) / 60, int(shown_left) % 60]

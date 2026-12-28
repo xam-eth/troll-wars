@@ -118,7 +118,8 @@ Payload:
 
 - `session_id` wajib, unik per sesi.
 - `tikfinity_status` wajib: `connected` / `connecting` / `disconnected`, agar Godot menampilkan indikator integrasi sejak awal.
-- Sesudah WELCOME, Bridge segera mengirim `MATCH_STATE` snapshot.
+- `battle_players` wajib (aditif, Duel 5 Jalur §6.1): roster battle saat handshake, `[]` di mode legacy / sebelum ada yang join. Di mode battle payload juga membawa `battle_like` `{total, target}` dan `battle_waitlist` (jumlah antrean).
+- Sesudah WELCOME, Bridge segera mengirim `MATCH_STATE` snapshot dengan field `battle_players` + `tikfinity_status` yang sama.
 
 ### Penolakan handshake
 
@@ -187,7 +188,7 @@ Kode error stabil yang dispesifikasikan:
 
 `status`: `applied` (diterapkan), `duplicate` (sudah pernah diterapkan, tidak diulang), `ignored` (valid tetapi tidak relevan, mis. notifikasi cosmetic yang dilewati). Penolakan memakai `ERROR`, bukan ACK.
 
-Pesan yang wajib di-ACK/ERROR oleh Godot: PLAYER_JOIN, PLAYER_LEAVE, TEAM_SELECT, PRANK_TRIGGER, COUNTER_TRIGGER, REVENGE_TRIGGER, GIFT_EFFECT, COMMUNITY_CHAOS, MATCH_STATE perintah bila ada. LIKE_METER bersifat update tampilan frekuensi tinggi: boleh tanpa ACK per pesan agar tidak membanjiri; aturan ini dicatat dan konsisten di kedua sisi.
+Pesan yang wajib di-ACK/ERROR oleh Godot: PLAYER_JOIN, PLAYER_LEAVE, TEAM_SELECT, PRANK_TRIGGER, COUNTER_TRIGGER, REVENGE_TRIGGER, GIFT_EFFECT, COMMUNITY_CHAOS, BATTLE_PLAYER_JOIN, BATTLE_COMMAND, BATTLE_GIFT, MATCH_STATE perintah bila ada. LIKE_METER dan BATTLE_LIKE bersifat update tampilan frekuensi tinggi: boleh tanpa ACK per pesan agar tidak membanjiri; aturan ini dicatat dan konsisten di kedua sisi.
 
 ### 5.4 Ping/Pong heartbeat
 
@@ -240,7 +241,11 @@ Kolom: nama, pengirim → penerima, tujuan, required/optional fields (payload), 
 | SCORE_UPDATE | Godot → Bridge | Laporan skor berjalan | `match_id`, `entries` | `team_scores` | Entries berisi user_id + komponen/total angka | ACK dicatat Bridge (opsional) | Bridge hanya mencatat; tidak menghitung ulang |
 | RESULT | Godot → Bridge | Hasil akhir pertandingan | `match_id`, `winner_user_id`, `entries` | `winning_team`, `breakdown` | Breakdown konsisten Challenge/Voting/Counter/Activity | ACK dicatat Bridge (opsional) | Bridge mencatat untuk log/statistik |
 | VOTE_CAST | Bridge → Godot | Suara voting penonton | `voter_user_id`, `target_user_id` | — | Target peserta valid; jendela voting terbuka | ACK / ERROR STATE_REJECTED | Vote invalid tidak dihitung |
-| SYSTEM_NOTICE | Bridge → Godot | Pemberitahuan status integrasi/sistem | `notice`, `tikfinity_status` | `message` | Notice dikenal, mis. `tikfinity_disconnected` | Tanpa ACK wajib; indikator diperbarui | Notice tak dikenal dicatat dan diabaikan |
+| SYSTEM_NOTICE | Bridge → Godot | Pemberitahuan status integrasi/sistem | `notice` | `message`, `tikfinity_status`, `user_id`, `username`, `team`, `waitlist_position` | Notice dikenal, mis. `tikfinity_disconnected`, `battle_waitlist`, `battle_follow_full` | Tanpa ACK wajib; indikator diperbarui | Notice tak dikenal dicatat dan diabaikan |
+| BATTLE_PLAYER_JOIN | Bridge → Godot | Duel 5 Jalur: penonton menempati slot tim/jalur (§6.1) | `user_id`, `username`, `team`, `lane`, `slot`, `source` | — | Team RED/BLUE; lane 0–4; slot `main`/`support`; source `join`/`follow` | ACK applied | Join ulang user sama = idempoten, slot sama di-emit ulang untuk sinkronisasi |
+| BATTLE_COMMAND | Bridge → Godot | Duel 5 Jalur: perintah SERANG/TAHAN dari pemain terdaftar (§6.1) | `user_id`, `username`, `team`, `lane`, `slot`, `command` | — | Command `SERANG`/`TAHAN`; cooldown per pemain ditegakkan Bridge (2/5 dtk) | ACK applied | Perintah dalam cooldown tidak dikirim Bridge sama sekali |
+| BATTLE_GIFT | Bridge → Godot | Duel 5 Jalur: gift sebagai intervensi komedi (§6.1) | `user_id`, `username`, `team`, `lane`, `tier`, `effect`, `gift_label`, `unknown_gift`, `adds_win_score` | — | Tier 1–4; effect `tomato_rain`/`foam`/`sticky_net`/`chaos`; `adds_win_score` selalu `false` | ACK applied / ERROR EFFECT_LIMIT | Gift tidak mengubah skor/KO dalam keadaan apa pun |
+| BATTLE_LIKE | Bridge → Godot | Duel 5 Jalur: akumulasi like + chaos 500 (§6.1) | `count`, `total`, `target`, `chaos` | — | Angka non-negatif; target default 500 dari config; `chaos:true` hanya saat target tercapai dan cooldown 60 dtk lewat | Tanpa ACK per pesan (update tampilan) | Nilai invalid diabaikan, tampilan lama dipertahankan |
 | PING | Dua arah (utama Bridge → Godot) | Heartbeat | `server_time` atau `client_time` sesuai arah | — | Envelope valid | PONG | Tanpa PONG = sesi mati (§5.4) |
 | PONG | Dua arah | Balasan heartbeat | `in_reply_to` | `client_time`/`server_time` | `in_reply_to` merujuk PING terkirim | — | PONG tak dikenal dicatat debug |
 | ACK | Dua arah (utama Godot → Bridge) | Konfirmasi penerapan | `in_reply_to`, `status` | `detail` | Status applied/duplicate/ignored | — | ACK untuk event tak dikenal dicatat debug |
@@ -249,6 +254,19 @@ Kolom: nama, pengirim → penerima, tujuan, required/optional fields (payload), 
 \* MATCH_STATE dua arah dengan kepemilikan jelas: Godot → Bridge adalah laporan kebenaran; Bridge → Godot sesudah handshake adalah snapshot sinkronisasi awal berdasarkan laporan terakhir yang Bridge miliki, dan Godot tetap menang bila berbeda. Bridge tidak memerintah Godot berganti fase lewat MATCH_STATE dalam versi 1.0; perintah operator mulai pertandingan adalah input lokal Godot kecuali kelak dispesifikasikan sebagai message type tersendiri.
 
 Catatan VOTE_CAST dan SYSTEM_NOTICE: keduanya ditambahkan karena perintah VOTE dan status integrasi membutuhkan jalur eksplisit; keduanya bagian dari protokol internal kita, bukan klaim tentang TikFinity.
+
+### 6.1 Duel 5 Jalur — message type `BATTLE_*` (aditif, protocol tetap "1.0")
+
+Mode battle bridge (`--battle`, `bridge/src/battle.js`) adalah mode LIVE utama Duel 5 Jalur. Envelope tidak berubah (`protocol_version: "1.0"`); empat message type baru bersifat aditif dan penerima lama yang tidak mengenalnya mengabaikannya dengan aman. Bridge memiliki registry (siapa di tim/jalur/slot mana, cooldown, cap); Godot memiliki pertarungannya (HP, KO, kristal, timer ronde). Semua event keluar lewat antrean prioritas yang sama: BATTLE_PLAYER_JOIN/BATTLE_COMMAND = PLAYER_COMMAND, BATTLE_GIFT = GIFT, BATTLE_LIKE = COMMUNITY, SYSTEM_NOTICE antrean/status = SYSTEM.
+
+Aturan registry yang menjadi kontrak:
+
+- **Join.** Chat `JOIN` tanpa tim masuk tim paling sedikit (seri → main lebih sedikit → RED), slot `main` lane 0–4 dulu, lalu `support` lane 0–4 di belakang jalur bernomor sama (5 main + 5 support per tim). Chat `RED`/`BLUE` adalah preferensi tim: dihormati selama tim itu punya slot bebas apa pun, kalau tidak tim lain, kalau arena penuh (20) masuk waitlist + `SYSTEM_NOTICE` `battle_waitlist` dengan `waitlist_position`. **Follow** masuk slot `support` saja (`source:"follow"`); support penuh di kedua tim → `SYSTEM_NOTICE` `battle_follow_full`, tidak pernah diam-diam jadi main. User sama join lagi = idempoten: slot sama, `BATTLE_PLAYER_JOIN` di-emit ulang agar Godot yang reconnect sinkron, tidak ada slot dobel.
+- **Perintah.** `SERANG` (alias chat `TROLL`) dan `TAHAN` (alias `COUNTER`) hanya dari pemain terdaftar; penonton yang mengetik SERANG/TAHAN sebelum JOIN **di-auto-join dulu lalu menyerang** (menolaknya hanya membuat penonton LIVE frustrasi). Cooldown per pemain: SERANG 2 detik, TAHAN 5 detik (`config/cooldowns.json` bagian `battle`); perintah dalam cooldown tidak dikirim ke Godot.
+- **Like.** `BATTLE_LIKE {count, total, target:500, chaos}`: `count` adalah sumbangan event ini (di-cap maks sebesar target per event), `total` akumulasi **sebelum** reset. Mencapai 500 saat cooldown chaos 60 detik sudah lewat → `chaos:true` sekali, meter reset ke 0; selama cooldown meter ditahan di 499.
+- **Gift.** `BATTLE_GIFT {user_id, username, team, lane, tier:1-4, effect, gift_label, unknown_gift, adds_win_score:false}`. `team`/`lane` menunjuk sisi **pengirim**: pemain terdaftar memakai tim/jalurnya sendiri; gift penonton (belum join) diarahkan ke tim yang pemainnya lebih sedikit dengan lane bergilir 0–4, dan tidak mengambil slot pemain. Godot yang memutuskan lawan/jalur mana yang kena efek. Efek per tier: 1 `tomato_rain`, 2 `foam`, 3 `sticky_net`, 4 `chaos`. Tier asli hanya dari mapping `config/gifts.json` yang `enabled` + terverifikasi (atau tier eksplisit simulator); **gift tak dikenal tidak crash** dan demi uji LIVE memicu efek generik tier 1 `tomato_rain` dengan `unknown_gift:true`, di-cap 10 detik/pengirim + 3 detik global. Cooldown tier dari config (per pengirim, plus cooldown global tier 3/4 anti-abuse), dedup `event_id` gift. `adds_win_score` **selalu `false`**: gift adalah intervensi komedi, tidak pernah membeli KO atau kemenangan.
+- **Notice & status.** `SYSTEM_NOTICE` membawa notice antrean (`battle_waitlist`), follow penuh (`battle_follow_full`), dan status TikFinity (`tikfinity_connected`/`tikfinity_disconnected`/`tikfinity_connecting` dengan field `tikfinity_status`).
+- **Snapshot.** WELCOME dan MATCH_STATE sesudah HELLO membawa `battle_players: [{user_id, username, team, lane, slot}]` (urut RED main, RED support, BLUE main, BLUE support, lane naik) + `tikfinity_status`; di mode battle juga `battle_like` dan `battle_waitlist`. Di mode legacy `battle_players: []` agar Godot bisa membaca field-nya tanpa syarat. Snapshot diambil segar dari registry saat HELLO, jadi reconnect selalu sinkron dengan roster terkini.
 
 Nilai enum kanonis yang dirujuk tabel:
 
@@ -479,6 +497,48 @@ Perhatikan: GIFT_EFFECT tidak memiliki field skor, harga, atau gift ID platform.
 }
 ```
 
+### 7.7 Duel 5 Jalur (`BATTLE_*`)
+
+```json
+{
+  "protocol_version": "1.0",
+  "event_id": "evt_battle_join_001",
+  "event_type": "BATTLE_PLAYER_JOIN",
+  "timestamp": "2026-12-28T11:32:10.000Z",
+  "payload": { "user_id": "user_001", "username": "PenontonUji", "team": "RED", "lane": 0, "slot": "main", "source": "join" }
+}
+```
+
+```json
+{
+  "protocol_version": "1.0",
+  "event_id": "evt_battle_cmd_001",
+  "event_type": "BATTLE_COMMAND",
+  "timestamp": "2026-12-28T11:32:15.000Z",
+  "payload": { "user_id": "user_001", "username": "PenontonUji", "team": "RED", "lane": 0, "slot": "main", "command": "SERANG" }
+}
+```
+
+```json
+{
+  "protocol_version": "1.0",
+  "event_id": "evt_battle_gift_001",
+  "event_type": "BATTLE_GIFT",
+  "timestamp": "2026-12-28T11:32:20.000Z",
+  "payload": { "user_id": "user_003", "username": "PengirimGift", "team": "BLUE", "lane": 2, "tier": 1, "effect": "tomato_rain", "gift_label": "Gift tak dikenal", "unknown_gift": true, "adds_win_score": false }
+}
+```
+
+```json
+{
+  "protocol_version": "1.0",
+  "event_id": "evt_battle_like_001",
+  "event_type": "BATTLE_LIKE",
+  "timestamp": "2026-12-28T11:32:30.000Z",
+  "payload": { "count": 500, "total": 500, "target": 500, "chaos": true }
+}
+```
+
 ---
 
 ## 8. Versioning dan Kompatibilitas
@@ -499,5 +559,6 @@ Perhatikan: GIFT_EFFECT tidak memiliki field skor, harga, atau gift ID platform.
 5. Heartbeat PING/PONG berjalan; sesi mati terdeteksi dan reconnect backoff memulihkan sesi + snapshot.
 6. Queue prioritas terlihat dalam urutan kirim: SYSTEM/MATCH_STATE tidak tertahan banjir COSMETIC.
 7. Tidak ada payload TikFinity mentah, gift ID karangan, harga gift, atau field skor pada GIFT_EFFECT yang melintasi protokol.
-8. Server hanya bind `127.0.0.1:8765`.
+8. Mode Duel 5 Jalur: BATTLE_PLAYER_JOIN/BATTLE_COMMAND/BATTLE_GIFT/BATTLE_LIKE valid dalam envelope 1.0, snapshot WELCOME/MATCH_STATE membawa `battle_players` + `tikfinity_status`, dan setiap BATTLE_GIFT membawa `adds_win_score:false`.
+9. Server hanya bind `127.0.0.1:8765`.
 

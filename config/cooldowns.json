@@ -1,5 +1,18 @@
 {
   "_comment": "Cooldown kanonis TROLL WARS (detik). Join 5/pemain, prank 8/pengirim, counter window 5, revenge 1x/fase/pemain, gift tier 5/10/20/45, like meter cooldown 60.",
+  "battle": {
+    "_comment": "Duel 5 Jalur: 5 jalur, 5 petarung + 5 pendukung per tim. SERANG cooldown 2 dtk/pemain, TAHAN 5 dtk/pemain, like 500 = chaos cooldown 60 dtk. Gift tak dikenal (mode battle, demi uji LIVE) memicu efek generik tier 1 tomato_rain unknown_gift:true dengan cap 10 dtk/pengirim + 3 dtk global, adds_win_score selalu false.",
+    "lanes": 5,
+    "like_chaos_cooldown_seconds": 60,
+    "like_count_cap_per_event": 500,
+    "main_per_team": 5,
+    "notice_cooldown_seconds": 10,
+    "serang_cooldown_seconds_per_player": 2,
+    "support_per_team": 5,
+    "tahan_cooldown_seconds_per_player": 5,
+    "unknown_gift_global_cooldown_seconds": 3,
+    "unknown_gift_per_sender_cooldown_seconds": 10
+  },
   "counter_window_seconds": 5,
   "gift_tier_cooldown_seconds": {
     "tier_1": 5,

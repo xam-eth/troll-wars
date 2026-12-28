@@ -99,8 +99,9 @@ npm test
 
 Menjalankan `node --test "../tests/*.test.js"` (handshake, queue,
 normalizer, match/skor/voting, config loader, challenge TEBAK KATA,
-pemetaan audio, anti-abuse/beban, regresi balancing simulasi).
-Hasil yang diharapkan: **54/54 hijau**. Test tidak
+pemetaan audio, anti-abuse/beban, regresi balancing simulasi, registry
+Duel 5 Jalur + perekam/replay fixture).
+Hasil yang diharapkan: **69/69 hijau**. Test tidak
 butuh TikFinity maupun Godot.
 
 Validasi Godot tanpa editor (opsional, bridge simulator harus jalan):
@@ -113,15 +114,37 @@ Godot_v4.4-stable_win64.exe --headless --path game -- --tw-smoke
 
 ## 5. Mode TikFinity (LIVE nyata — BELUM terverifikasi)
 
+**Untuk Duel 5 Jalur, baca dan ikuti `PANDUAN-TIKFINITY.md`** — panduan
+langkah demi langkah di PC Sean: install TikFinity, aktifkan Event API,
+jalankan bridge mode battle + perekaman fixture, buka scene Godot
+Battle5Lane, capture OBS/TikTok LIVE Studio 1080x1920, urutan tes
+JOIN/SERANG/TAHAN/like/follow/gift, cara mengirim fixture ke Kit, dan
+troubleshooting. Ringkasnya:
+
 ```powershell
 cd bridge
-npm start
+npm run simulate:battle   # tes Bridge->Godot TANPA TikFinity (simulator Duel 5 Jalur)
+npm run record            # LIVE uji: mode battle + TikFinity + rekam fixture tersanitasi
+npm run start:battle      # LIVE biasa: mode battle + TikFinity, tanpa perekaman
+npm run replay            # putar fixture contoh saat Godot connect (offline)
+npm start                 # mode legacy (match lama) + TikFinity
 ```
 
-`npm start` menjalankan bridge **plus** client TikFinity yang connect ke
-`ws://127.0.0.1:21213/` (TikFinity Desktop harus jalan di PC yang sama,
-sudah login dan LIVE/LIVE test aktif), dengan reconnect backoff otomatis.
-Lalu jalankan Godot seperti langkah 4b.
+Mode battle adalah mode LIVE utama Duel 5 Jalur: chat `JOIN`/`RED`/`BLUE`
+menempati slot 5 petarung + 5 pendukung per tim, `SERANG` (alias `TROLL`)
+menyerang, `TAHAN` (alias `COUNTER`) bertahan, follow masuk pendukung,
+like 500 = chaos, gift = intervensi komedi yang tidak pernah menambah
+skor/KO (gift tak dikenal memicu efek generik tier 1 ber-cap demi uji
+LIVE, berlabel `unknown_gift:true`). `npm run record` merekam setiap
+pesan mentah TikFinity ke `bridge/fixtures/raw/tikfinity-*.private.jsonl`
+dengan identitas penonton tersanitasi sebelum menyentuh disk; file itu
+privat + ter-gitignore, kirim ke Kit sesudah uji (lihat panduan).
+
+`npm start` / `npm run start:battle` menjalankan bridge **plus** client
+TikFinity yang connect ke `ws://127.0.0.1:21213/` (TikFinity Desktop
+harus jalan di PC yang sama, sudah login dan LIVE/LIVE test aktif),
+dengan reconnect backoff otomatis. Lalu jalankan Godot seperti langkah
+4b (scene Battle5Lane untuk mode battle).
 
 **Baca dulu:** endpoint dan nama field payload TikFinity berstatus
 UNVERIFIED (bagian 8). Parser bridge bersifat defensif: event tak dikenal
@@ -130,9 +153,13 @@ terpetakan di `config/gifts.json` (semua masih `enabled:false`) diabaikan
 + dilog. Jadi mode ini aman dicoba, tapi jangan berharap gift/chat nyata
 langsung bekerja sebelum fixture aktual direkam dan schema dikunci.
 
-Konfigurasi bridge lewat flag/env: `--simulate`, `--no-tikfinity`,
-`TW_BRIDGE_HOST`, `TW_BRIDGE_PORT` (default 8765), `TW_TIKFINITY_URL`,
-`TW_LOG_LEVEL`, `TW_CONFIG_DIR` (default folder `config/` repo).
+Konfigurasi bridge lewat flag/env: `--battle`, `--simulate`,
+`--no-tikfinity`, `--record-fixtures` (atau `TW_RECORD_FIXTURES=1`),
+`--replay-fixture=<path> [--replay-speed=N]` (replay mematikan TikFinity
+kecuali `--tikfinity` diberikan), `TW_BRIDGE_HOST`, `TW_BRIDGE_PORT`
+(default 8765), `TW_TIKFINITY_URL`, `TW_LOG_LEVEL`, `TW_CONFIG_DIR`
+(default folder `config/` repo). Script npm: `start`, `start:battle`,
+`simulate`, `simulate:battle`, `record`, `replay`, `test`.
 Nilai game dibaca dari `config/*.json` (fase, cooldown, bobot skor, like
 meter, maks pemain, gift tier); file rusak/hilang jatuh ke konstanta
 kanonis + log peringatan, bridge tidak crash. Log terstruktur satu baris
@@ -188,9 +215,10 @@ Dokumen yang wajib dibaca sebelum mengubah apa pun:
   LIVE test (prosedur di `docs/10_TIKFINITY_INTEGRATION.md`), simpan ke
   `bridge/fixtures/raw/`, kunci schema dari data nyata, baru petakan gift
   di `config/gifts.json`.
-- Fixture raw bisa memuat data penonton asli: file `*.private.json` di
-  `bridge/fixtures/raw/` sudah ditutup `.gitignore`, jangan commit data
-  pribadi penonton.
+- Fixture rekaman bisa memuat data penonton: perekam mensanitasi
+  identitas sebelum menulis, dan file `*.private.json`/`*.private.jsonl`
+  sudah ditutup `.gitignore`. Tetap jangan commit, dan baca sekilas
+  sebelum mengirim ke Kit (lihat `PANDUAN-TIKFINITY.md` langkah 8).
 
 ## 9. Troubleshooting umum
 
@@ -202,7 +230,8 @@ Dokumen yang wajib dibaca sebelum mengubah apa pun:
 | `EADDRINUSE` port 8765 | Bridge lama masih jalan di terminal lain | Tutup terminal bridge lama, atau ganti port: `$env:TW_BRIDGE_PORT=8766` (Godot harus diarahkan ke port yang sama). |
 | Godot menolak / ERROR protokol | Versi protokol tidak cocok | Pastikan bridge dan game dari commit yang sama; `protocol_version` harus `"1.0"`. |
 | Avatar tidak muncul padahal connect | Simulator baru main setelah Godot connect | Tunggu beberapa detik setelah WELCOME; cek log bridge ada event PLAYER_JOIN. |
-| `npm start` tapi event TikTok tidak masuk | TikFinity belum jalan / belum LIVE / payload beda dari tebakan | Ini wilayah UNVERIFIED (bagian 8). Cek TikFinity Desktop jalan + LIVE test aktif; baca log bridge: event tak dikenal dilog, bukan crash. Rekam fixture dulu. |
+| `npm start` tapi event TikTok tidak masuk | TikFinity belum jalan / belum LIVE / payload beda dari tebakan | Ini wilayah UNVERIFIED (bagian 8). Cek TikFinity Desktop jalan + LIVE test aktif; baca log bridge: event tak dikenal dilog, bukan crash. Rekam fixture dulu (`npm run record`, panduan langkah 7–8). |
+| Gift masuk tapi efeknya selalu hujan tomat tier 1 | Mapping gift asli belum terverifikasi; mode battle memakai efek generik `unknown_gift:true` ber-cap | Memang begitu sampai fixture gift terkirim dan mapping dikunci di `config/gifts.json`. Gift tidak menambah skor/KO. |
 | Prototype lokal tidak terbuka | Server belum jalan / port 3000 dipakai | `node prototype/server.js` dari root repo; tutup aplikasi lain di port 3000. |
 | Window Godot kecil | Memang window dev 540x960 | Kanvas logika 1080x1920; untuk siaran, capture window-nya di OBS/TikTok LIVE Studio dan scale ke canvas 1080x1920. |
 | Firewall Windows memblokir | Node/Godot pertama kali jalan | Izinkan akses jaringan Private saat diminta. |

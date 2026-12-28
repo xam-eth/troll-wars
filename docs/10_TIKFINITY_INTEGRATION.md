@@ -18,7 +18,7 @@ Tujuan dokumen ini:
 3. Menetapkan cara menyimpan dan mensanitasi fixture agar schema lahir dari data aktual.
 4. Menetapkan perilaku reconnect dan per jenis event beserta status verifikasinya.
 
-Dokumen ini **tidak** mengklaim integrasi sudah bekerja. Klaim itu hanya boleh dibuat sesudah prosedur §5 dijalankan dan fixture tersimpan.
+Dokumen ini **tidak** mengklaim integrasi sudah bekerja. Klaim itu hanya boleh dibuat sesudah prosedur §5 dijalankan dan fixture tersimpan. Status implementasi sisi bridge per 28 Desember 2026 ada di §12: bridge mode Duel 5 Jalur siap diuji, fixture asli **belum** ada, label UNVERIFIED tetap berlaku penuh untuk sisi TikFinity.
 
 ---
 
@@ -201,11 +201,11 @@ Perilaku sisi Bridge dispesifikasikan; perilaku sisi TikFinity saat reconnect ad
 
 | Kategori | Nama event | Field `data` | Perilaku yang dispesifikasikan | Status |
 |---|---|---|---|---|
-| Chat | `chat` teramati komunitas | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Parse perintah JOIN/RED/BLUE/TROLL/COUNTER/REVENGE/VOTE; chat biasa bukan perintah | Envelope teramati; field menunggu fixture langkah 5–8 |
-| Gift | `gift` teramati komunitas | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Petakan ke tier 1–4 + prank config; unknown gift tidak crash; gift tidak menambah skor | Envelope teramati; field menunggu fixture langkah 9 |
+| Chat | `chat` teramati komunitas | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Legacy: JOIN/RED/BLUE/TROLL/COUNTER/REVENGE/VOTE. Battle Duel 5 Jalur: JOIN/RED/BLUE menempati slot, SERANG (alias TROLL)/TAHAN (alias COUNTER) menyerang/bertahan; chat biasa bukan perintah | Envelope teramati; field menunggu fixture langkah 5–8 |
+| Gift | `gift` teramati komunitas | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Tier asli hanya dari mapping config `enabled`+terverifikasi; legacy unknown gift diabaikan+log, battle unknown gift memicu efek generik tier 1 `tomato_rain` `unknown_gift:true` ber-cap (demi uji LIVE); gift tidak menambah skor/KO | Envelope teramati; field menunggu fixture langkah 9 |
 | Gift streak/repeat | Sama seperti gift, bentuk pengulangan belum diketahui | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Aturan penggabungan ditentukan sesudah langkah 10; sebelum itu tiap pesan diperlakukan apa adanya tanpa asumsi hitungan | Belum diketahui |
-| Like | Belum diketahui | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Like meter 500 = Community Chaos, reset, cooldown 60 dtk — hanya bila event like terbukti dan cara hitungnya jelas | Belum diketahui; langkah 11 |
-| Follow | Belum diketahui | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Notifikasi cosmetic/community bila terbukti ada | Belum diketahui; langkah 12 |
+| Like | Belum diketahui | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Like 500 = chaos, reset, cooldown 60 dtk (legacy LIKE_METER/COMMUNITY_CHAOS, battle BATTLE_LIKE) — hanya bila event like terbukti dan cara hitungnya jelas | Belum diketahui; langkah 11 |
+| Follow | Belum diketahui | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Legacy: notifikasi cosmetic. Battle: follow = join slot support, penuh = notice antrean — hanya bila event follow terbukti ada | Belum diketahui; langkah 12 |
 | Share | Belum diketahui | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Notifikasi cosmetic/community bila terbukti ada | Belum diketahui; langkah 12 |
 | Subscribe | `subscribe` teramati komunitas | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Notifikasi community bila terbukti di PC Sean | Envelope teramati; field menunggu fixture |
 | Room user (masuk/keluar) | Belum diketahui | `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION` | Kehadiran penonton untuk registry bila terbukti ada; tanpa itu registry hanya belajar dari chat/gift | Belum diketahui; langkah 12 |
@@ -240,3 +240,71 @@ Integrasi TikFinity dinyatakan terbukti hanya bila semua berikut terpenuhi:
 7. Tidak ada endpoint, field, auth, gift ID, atau harga karangan di kode/config/dokumen.
 8. Hal yang belum terbukti tetap berlabel `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION`.
 
+
+---
+
+## 12. Status Implementasi Bridge Duel 5 Jalur (28 Desember 2026)
+
+Sean menyetujui Duel 5 Jalur (5v5) lanjut ke penyambungan TikFinity.
+Sisi bridge sudah dibangun dan teruji otomatis **tanpa** mengubah status
+verifikasi TikFinity: semua yang berlabel UNVERIFIED di dokumen ini
+tetap UNVERIFIED sampai fixture asli dari PC Sean membuktikannya.
+
+Yang sudah ada di bridge:
+
+- **Mode battle** (`npm run start:battle` / `--battle`, mode LIVE utama):
+  registry Duel 5 Jalur (`bridge/src/battle.js`) — JOIN tanpa tim ke tim
+  paling sedikit, preferensi RED/BLUE, 5 main + 5 support per tim, lane
+  0–4 urutan slot, join ulang idempoten, SERANG alias TROLL / TAHAN alias
+  COUNTER dengan cooldown per pemain 2/5 detik, penonton belum join yang
+  mengetik SERANG/TAHAN di-auto-join dulu, follow masuk slot support,
+  like 500 = chaos + reset + cooldown 60 detik, gift tier 1–4 =
+  `tomato_rain`/`foam`/`sticky_net`/`chaos` dengan `adds_win_score:false`
+  selalu. Protokol keluar `BATTLE_PLAYER_JOIN`/`BATTLE_COMMAND`/
+  `BATTLE_GIFT`/`BATTLE_LIKE` + `SYSTEM_NOTICE`, envelope tetap
+  `protocol_version "1.0"` (dokumen 11 §6.1), snapshot WELCOME/MATCH_STATE
+  membawa `battle_players` + `tikfinity_status`. Mode legacy tetap
+  default agar perilaku lama tidak berubah.
+- **Gift tak dikenal di mode battle** tidak crash dan demi uji LIVE
+  memicu efek generik tier 1 `tomato_rain` `unknown_gift:true`, di-cap
+  10 detik/pengirim + 3 detik global. Ini **bukan** mapping gift asli:
+  tier persis tetap hanya dari `config/gifts.json` yang `enabled` +
+  terverifikasi, dan semua entri saat ini masih placeholder
+  `UNVERIFIED_GIFT_ID` `enabled:false`.
+- **Perekam fixture** (`npm run record`, `--record-fixtures`, atau
+  `TW_RECORD_FIXTURES=1`): setiap frame mentah TikFinity direkam ke
+  `bridge/fixtures/raw/tikfinity-<timestamp>.private.jsonl`, satu baris
+  `{received_at, raw}`, dengan sanitasi rekursif **sebelum** menyentuh
+  disk (username/nickname/uniqueId/userId/user_id/id menjadi samaran
+  konsisten ber-hash pendek, avatar/profile/token/cookie diredaksi, URL
+  dihapus). File `.private.jsonl` ter-gitignore, tidak pernah di-commit.
+  Ini menjalankan langkah 3/6 prosedur §5 secara otomatis; sanitasi §7
+  sebagian besar sudah terjadi saat perekaman, pemeriksaan ulang sebelum
+  dibagikan tetap wajib.
+- **Replay fixture** (`npm run replay`,
+  `--replay-fixture=<path> [--replay-speed=N]`): memutar file `.jsonl`
+  (format perekam atau raw langsung) lewat `normalizeRaw` → pipeline
+  yang sama dengan LIVE, jeda antar baris 250 ms/speed, dimainkan saat
+  Godot connect. Contoh buatan tangan berlabel example ada di
+  `bridge/fixtures/battle-example.jsonl` (baris pertama `{"_example":true,...}`
+  dilewati replay) — contoh itu **bukan bukti** schema apa pun.
+- **Simulator battle** (`npm run simulate:battle`): 10 JOIN 5 MERAH +
+  5 BIRU, follow pendukung, SERANG/TAHAN bergantian, like 500, gift
+  simulasi tier 1–4 + gift tak dikenal, jalan saat Godot connect.
+- **Normalizer defensif dipertahankan** apa adanya: field `data` yang
+  diprobe tetap tebakan best-effort berlabel `unverified_fields:true`,
+  event tak dikenal/malformed di-drop + log, tidak crash, tidak
+  mengarang identitas user.
+- Panduan operasional untuk Sean: `PANDUAN-TIKFINITY.md` (install,
+  aktifkan Event API dengan nama menu persis dicatat sebagai UNVERIFIED,
+  urutan tes JOIN/SERANG/TAHAN/like/follow/gift, cara mengirim fixture).
+
+Yang **belum** ada / belum terbukti:
+
+- Fixture asli dari PC Sean: **belum**. Endpoint, envelope, nama event,
+  nama field, auth, gift ID, perilaku streak/like/follow tetap
+  `UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION`.
+- Mapping gift nyata ke tier: belum, menunggu fixture gift.
+- Acceptance criteria §11: belum terpenuhi satu pun yang bergantung pada
+  PC Sean; gerbang TikFinity di ROADMAP berstatus "bridge siap uji,
+  fixture asli belum".

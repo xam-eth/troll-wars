@@ -20,7 +20,9 @@ module.exports = {
   MESSAGE_TYPES: ['HELLO', 'WELCOME', 'PLAYER_JOIN', 'PLAYER_LEAVE', 'TEAM_SELECT',
     'PRANK_TRIGGER', 'COUNTER_TRIGGER', 'REVENGE_TRIGGER', 'GIFT_EFFECT', 'LIKE_METER',
     'COMMUNITY_CHAOS', 'MATCH_STATE', 'SCORE_UPDATE', 'RESULT', 'VOTE_CAST',
-    'SYSTEM_NOTICE', 'PING', 'PONG', 'ACK', 'ERROR'],
+    'SYSTEM_NOTICE', 'PING', 'PONG', 'ACK', 'ERROR',
+    // Duel 5 Jalur (additive in protocol 1.0, docs/11 section 6.1):
+    'BATTLE_PLAYER_JOIN', 'BATTLE_COMMAND', 'BATTLE_GIFT', 'BATTLE_LIKE'],
   LIKE_TARGET: 500,
   MAX_PLAYERS: 24,
   MAX_PER_TEAM: 12,
@@ -45,4 +47,21 @@ Object.assign(module.exports, {
   GIFT_TIER_DEFAULT_PRANK: { 1: 'TOMATO_RAIN', 2: 'CLOWN_TRANSFORM', 3: 'STICKY_NET', 4: 'FOAM_EXPLOSION' },
   LIKE_COOLDOWN_SECONDS: 60,
   VOTE_DENOMINATOR_MIN: 3, // docs/15 A-15.3
+});
+
+// --- Duel 5 Jalur battle registry (bridge/src/battle.js) -------------------
+// Additive protocol 1.0 message types; gift NEVER buys KO/win score
+// (adds_win_score:false on every BATTLE_GIFT). Tunables live in
+// config/cooldowns.json "battle" with these as canonical fallback.
+Object.assign(module.exports, {
+  BATTLE_LANES: 5,
+  BATTLE_MAIN_PER_TEAM: 5,
+  BATTLE_SUPPORT_PER_TEAM: 5,
+  BATTLE_SERANG_COOLDOWN_SECONDS: 2,
+  BATTLE_TAHAN_COOLDOWN_SECONDS: 5,
+  BATTLE_LIKE_CHAOS_COOLDOWN_SECONDS: 60,
+  BATTLE_UNKNOWN_GIFT_PER_SENDER_COOLDOWN_SECONDS: 10,
+  BATTLE_UNKNOWN_GIFT_GLOBAL_COOLDOWN_SECONDS: 3,
+  BATTLE_NOTICE_COOLDOWN_SECONDS: 10,
+  BATTLE_GIFT_EFFECTS: { 1: 'tomato_rain', 2: 'foam', 3: 'sticky_net', 4: 'chaos' },
 });

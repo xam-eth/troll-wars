@@ -1,0 +1,8 @@
+{"_example":true,"note":"BUKAN fixture asli. Contoh buatan tangan untuk replay/test: envelope {event,data} adalah hipotesis komunitas, nama field di dalam data UNVERIFIED — REQUIRES EXPERIMENTAL VALIDATION dari fixture rekaman PC Sean (docs/10). Replay melewati baris ini."}
+{"received_at":"2026-12-28T00:00:00.000Z","raw":{"event":"chat","data":{"userId":"contoh_merah_1","nickname":"ContohMerah","comment":"RED"}}}
+{"received_at":"2026-12-28T00:00:01.000Z","raw":{"event":"chat","data":{"userId":"contoh_biru_1","nickname":"ContohBiru","comment":"BLUE"}}}
+{"received_at":"2026-12-28T00:00:02.000Z","raw":{"event":"chat","data":{"userId":"contoh_merah_1","nickname":"ContohMerah","comment":"SERANG"}}}
+{"received_at":"2026-12-28T00:00:03.000Z","raw":{"event":"chat","data":{"userId":"contoh_biru_1","nickname":"ContohBiru","comment":"TAHAN"}}}
+{"received_at":"2026-12-28T00:00:04.000Z","raw":{"event":"follow","data":{"userId":"contoh_pendukung_1","nickname":"ContohPendukung"}}}
+{"received_at":"2026-12-28T00:00:05.000Z","raw":{"event":"like","data":{"userId":"contoh_merah_1","nickname":"ContohMerah","count":500}}}
+{"received_at":"2026-12-28T00:00:06.000Z","raw":{"event":"gift","data":{"userId":"contoh_sultan_1","nickname":"ContohSultan","giftId":"CONTOH_TAK_DIKENAL","giftName":"Gift Contoh Tak Dikenal","repeatCount":1}}}

@@ -13,6 +13,7 @@ game/*.import
 logs/
 *.log
 bridge/fixtures/raw/*.private.json
+*.private.jsonl
 # OS
 .DS_Store
 Thumbs.db

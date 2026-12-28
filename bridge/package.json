@@ -11,8 +11,12 @@
   "name": "troll-wars-bridge",
   "private": true,
   "scripts": {
+    "record": "node src/index.js --battle --record-fixtures",
+    "replay": "node src/index.js --battle --replay-fixture=fixtures/battle-example.jsonl",
     "simulate": "node src/index.js --simulate --no-tikfinity",
+    "simulate:battle": "node src/index.js --simulate --battle --no-tikfinity",
     "start": "node src/index.js",
+    "start:battle": "node src/index.js --battle",
     "test": "node --test \"../tests/*.test.js\""
   },
   "type": "commonjs",

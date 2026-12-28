@@ -82,5 +82,5 @@
       "tier": 4
     }
   ],
-  "unknown_gift_behavior": "ignore_and_log"
+  "unknown_gift_behavior": "legacy: ignore_and_log; battle: generic_tier1_tomato_rain_capped (unknown_gift:true, cap 10s/pengirim + 3s global, adds_win_score:false) demi uji LIVE sebelum mapping terverifikasi dari fixture"
 }
